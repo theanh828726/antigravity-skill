@@ -4,6 +4,8 @@ import {
 } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { STATUS, fmtNum, type Status } from '../lib/format';
+import { useLang, useT } from '../lib/i18n';
+import { api } from '../lib/api';
 
 const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
 
@@ -101,20 +103,22 @@ export function CardHeader({ title, desc, action }: { title: string; desc?: stri
 }
 
 export function StatusBadge({ status, round }: { status: Status; round?: number }) {
+  const t = useT();
   const s = STATUS[status] ?? STATUS.draft;
   return (
     <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset', s.cls)}>
       <span className={cx('size-1.5 rounded-full', s.dot)} />
-      {s.label}
-      {round && round > 1 ? <span className="opacity-70">· lần {round}</span> : null}
+      {t(s.label)}
+      {round && round > 1 ? <span className="opacity-70">{t('· attempt {n}', { n: round })}</span> : null}
     </span>
   );
 }
 
-export function Spinner({ label = 'Đang tải…' }: { label?: string }) {
+export function Spinner({ label }: { label?: string }) {
+  const t = useT();
   return (
     <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500" role="status">
-      <Loader2 className="size-4 animate-spin" /> {label}
+      <Loader2 className="size-4 animate-spin" /> {label ?? t('Loading…')}
     </div>
   );
 }
@@ -142,6 +146,7 @@ export function ErrorBox({ message }: { message: string }) {
 export function Modal({ open, onClose, title, children, footer, wide }: {
   open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean;
 }) {
+  const t = useT();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -155,7 +160,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: {
       <div className={cx('fade-up relative flex max-h-[90vh] w-full flex-col rounded-2xl bg-white shadow-2xl', wide ? 'max-w-3xl' : 'max-w-lg')}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h3 className="text-base font-semibold">{title}</h3>
-          <button onClick={onClose} aria-label="Đóng" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100">
+          <button onClick={onClose} aria-label={t('Close')} className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100">
             <X className="size-4" />
           </button>
         </div>
@@ -202,6 +207,56 @@ export function PageHeader({ title, desc, actions }: { title: string; desc?: str
         {desc && <p className="mt-1 text-sm text-slate-500">{desc}</p>}
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/** EN | VI toggle. Persists locally and, when signed in, on the user profile. */
+export function LangSwitch({ className, tone = 'light' }: { className?: string; tone?: 'light' | 'dark' }) {
+  const { lang, setLang } = useLang();
+  const pick = (l: 'en' | 'vi') => {
+    if (l === lang) return;
+    setLang(l);
+    try { sessionStorage.setItem('mega.lang.explicit', '1'); } catch { /* ignore */ }
+    api.put('/api/me/lang', { lang: l }).catch(() => {}); // fails silently when not signed in
+  };
+  return (
+    <div role="group" aria-label="Language" className={cx('inline-flex rounded-lg p-0.5 text-xs font-bold ring-1', tone === 'dark' ? 'bg-white/10 ring-white/25' : 'bg-white ring-slate-200', className)}>
+      {(['en', 'vi'] as const).map((l) => (
+        <button key={l} type="button" onClick={() => pick(l)} aria-pressed={lang === l}
+          className={cx('rounded-md px-2.5 py-1 uppercase transition',
+            lang === l ? (tone === 'dark' ? 'bg-white text-navy-800' : 'bg-mega text-white') : (tone === 'dark' ? 'text-white/80 hover:text-white' : 'text-slate-500 hover:text-slate-800'))}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 6-digit PIN boxes with auto-advance and paste support */
+export function PinInput({ value, onChange, autoFocus, disabled }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; disabled?: boolean }) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const t = useT();
+  const set = (i: number, d: string) => {
+    const arr = value.padEnd(6, ' ').split('');
+    arr[i] = d || ' ';
+    onChange(arr.join('').replace(/\s+$/, '').replace(/ /g, ''));
+  };
+  return (
+    <div className="flex justify-center gap-2" role="group" aria-label={t('PIN')}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <input key={i} ref={(el) => { refs.current[i] = el; }} type="password" inputMode="numeric" autoComplete="off" maxLength={1}
+          disabled={disabled} autoFocus={autoFocus && i === 0} value={value[i] ?? ''} aria-label={`${t('PIN')} ${i + 1}`}
+          onChange={(e) => {
+            const d = e.target.value.replace(/\D/g, '').slice(-1);
+            if (!d) return set(i, '');
+            set(i, d);
+            refs.current[i + 1]?.focus();
+          }}
+          onKeyDown={(e) => { if (e.key === 'Backspace' && !value[i]) refs.current[i - 1]?.focus(); }}
+          onPaste={(e) => { const p = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6); if (p) { e.preventDefault(); onChange(p); refs.current[Math.min(p.length, 5)]?.focus(); } }}
+          className="size-12 rounded-xl bg-white text-center text-lg font-bold text-ink ring-1 ring-slate-300 transition focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-50" />
+      ))}
     </div>
   );
 }

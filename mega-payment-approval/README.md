@@ -7,9 +7,31 @@ Hệ thống đề nghị & duyệt thanh toán nhiều cấp, đa công ty (chi
 | Phase | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Nền tảng: đăng nhập + PIN, đa công ty, phân quyền, danh mục, biểu mẫu động, tạo/sửa/gửi phiếu, đính kèm, lịch sử xử lý | ✅ Hoàn thành |
-| 2 | Workflow duyệt theo chức danh (tối đa 3 cấp), hộp duyệt + duyệt hàng loạt (PIN), email, ủy quyền, hàng chờ kế toán | ⏳ |
+| 2 | Workflow duyệt theo chức danh (tối đa 3 cấp), hộp duyệt + duyệt hàng loạt (PIN), email song ngữ, ủy quyền, hàng chờ kế toán, song ngữ EN/VI | ✅ Hoàn thành |
 | 3 | Budget (chặn / không chặn), dashboard CEO/FD, thời gian xử lý, báo cáo + xuất Excel/PDF | ⏳ |
 | 4 | Dữ liệu demo lớn, tối ưu, hướng dẫn deploy, UAT | ⏳ |
+
+## Song ngữ (EN mặc định / VI)
+
+- Giao diện: `apps/web/src/lib/i18n.tsx` + từ điển `lib/vi.ts` (khoá là câu tiếng Anh `t('…')`; thiếu bản dịch sẽ rơi về tiếng Anh, chế độ dev cảnh báo `[i18n-missing]`).
+- Danh mục (công ty, phòng ban, chức danh, hạng mục, biểu mẫu + trường) có cột `name`/`name_vi`.
+- Thông báo lỗi API: gốc tiếng Anh, dịch theo header `X-Lang` (`apps/api/src/i18n.ts`).
+- Email: mỗi người nhận nhận theo ngôn ngữ hồ sơ (`users.lang`); mẫu EN/VI chỉnh được trong Cấu hình → Email templates.
+
+## Email
+
+Đặt `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `WEB_URL` trong `apps/api/.env`. Chưa đặt `SMTP_HOST` thì email chỉ được ghi vào Cấu hình → Email log (trạng thái `logged`).
+
+## Luồng duyệt (đã chốt)
+
+| Chức danh người đề nghị | Chuỗi duyệt |
+|---|---|
+| Staff / Specialist | Department head → Branch director → Chief accountant |
+| Department head | Branch director → Chief accountant |
+| Branch director | Finance director → CEO |
+| Finance director | CEO |
+
+Admin sửa được trong Cấu hình → Approval chains. Người duyệt được xác định theo vai trò công ty; Trưởng phòng là người có vai trò `approver` cùng phòng ban và chức danh cao hơn người đề nghị. Ủy quyền có thời hạn, mọi thao tác ghi rõ "duyệt thay".
 
 ## Công nghệ
 
@@ -38,7 +60,7 @@ npm run dev:web     # http://localhost:5173
 ```
 
 Tài khoản demo (mật khẩu `Mega@2026`, PIN `123456`):
-`admin@mega.vn`, `ceo@mega.vn`, `fd@mega.vn`, `nv.kd1.hcm@mega.vn` (người đề nghị), `kt1.hcm@mega.vn` (kế toán), `tp.kd.hcm@mega.vn` (trưởng phòng), `gd.hcm@mega.vn` (giám đốc chi nhánh).
+`admin@mega.vn`, `ceo@mega.vn`, `fd@mega.vn`, `nv.kd1.hcm@mega.vn` (người đề nghị), `tp.kd.hcm@mega.vn` (trưởng phòng), `gd.hcm@mega.vn` (giám đốc chi nhánh), `ktt.hcm@mega.vn` (kế toán trưởng, giao diện VI), `kt1.hcm@mega.vn` (kế toán).
 Chi nhánh: `hcm`, `hn`, `dn`, `ct`, `hp`.
 
 > Đổi toàn bộ mật khẩu/PIN demo và `JWT_SECRET` trước khi dùng thật.

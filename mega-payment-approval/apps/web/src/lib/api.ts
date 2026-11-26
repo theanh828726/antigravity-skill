@@ -1,3 +1,5 @@
+import { getLang } from './i18n';
+
 export class ApiError extends Error {
   status: number;
   data: any;
@@ -13,7 +15,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   const res = await fetch(url, {
     method,
     credentials: 'include',
-    headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { 'X-Lang': getLang(), ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? (isForm ? (body as FormData) : JSON.stringify(body)) : undefined,
   });
   const text = await res.text();

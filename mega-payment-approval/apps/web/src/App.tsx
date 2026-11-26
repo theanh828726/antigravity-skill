@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
+import { LangProvider } from './lib/i18n';
 import { Spinner, ToastProvider } from './components/ui';
 import Layout from './components/Layout';
 import Login from './pages/Login';
@@ -9,6 +10,8 @@ import RequestForm from './pages/RequestForm';
 import RequestDetail from './pages/RequestDetail';
 import Profile from './pages/Profile';
 import Admin from './pages/admin/Admin';
+import Approvals from './pages/Approvals';
+import Accounting from './pages/Accounting';
 
 function Gate() {
   const { me, loading } = useAuth();
@@ -18,6 +21,8 @@ function Gate() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
+        <Route path="approvals" element={<Approvals />} />
+        <Route path="accounting" element={<Accounting />} />
         <Route path="requests" element={<Requests />} />
         <Route path="requests/new" element={<RequestForm />} />
         <Route path="requests/:id" element={<RequestDetail />} />
@@ -33,11 +38,13 @@ function Gate() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <ToastProvider>
-          <Gate />
-        </ToastProvider>
-      </AuthProvider>
+      <LangProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <Gate />
+          </ToastProvider>
+        </AuthProvider>
+      </LangProvider>
     </BrowserRouter>
   );
 }

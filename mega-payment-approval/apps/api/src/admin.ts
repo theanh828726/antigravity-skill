@@ -4,7 +4,7 @@ import { one, query, tx } from './db.js';
 import { canSeeCompany, requireAdmin, requireAuth } from './auth.js';
 import { hashSecret } from './security.js';
 
-const ROLES = ['requester', 'approver', 'accountant', 'chief_accountant', 'finance_director', 'ceo'] as const;
+const ROLES = ['requester', 'approver', 'branch_director', 'accountant', 'chief_accountant', 'finance_director', 'ceo'] as const;
 
 interface EntityCfg {
   table: string;
@@ -14,21 +14,21 @@ interface EntityCfg {
 }
 
 const ENTITIES: Record<string, EntityCfg> = {
-  companies: { table: 'companies', cols: ['code', 'name', 'address', 'active'], order: 'id' },
-  departments: { table: 'departments', cols: ['company_id', 'code', 'name', 'active'], order: 'company_id, code' },
-  positions: { table: 'positions', cols: ['code', 'name', 'level', 'active'], order: 'level, name' },
-  categories: { table: 'expense_categories', cols: ['company_id', 'code', 'name', 'active'], order: 'code' },
+  companies: { table: 'companies', cols: ['code', 'name', 'name_vi', 'address', 'active'], order: 'id' },
+  departments: { table: 'departments', cols: ['company_id', 'code', 'name', 'name_vi', 'active'], order: 'company_id, code' },
+  positions: { table: 'positions', cols: ['code', 'name', 'name_vi', 'level', 'active'], order: 'level, name' },
+  categories: { table: 'expense_categories', cols: ['company_id', 'code', 'name', 'name_vi', 'active'], order: 'code' },
   templates: {
     table: 'form_templates',
-    cols: ['company_id', 'code', 'name', 'description', 'fields', 'require_attachment', 'active'],
+    cols: ['company_id', 'code', 'name', 'name_vi', 'description', 'description_vi', 'fields', 'require_attachment', 'active'],
     json: ['fields'],
     order: 'id',
   },
 };
 
 function dbError(e: any, reply: FastifyReply) {
-  if (e?.code === '23505') return reply.code(409).send({ error: 'Mã/giá trị đã tồn tại, vui lòng chọn mã khác' });
-  if (e?.code === '23503') return reply.code(409).send({ error: 'Dữ liệu đang được sử dụng, không thể thực hiện' });
+  if (e?.code === '23505') return reply.code(409).send({ error: 'This code/value already exists, please choose another' });
+  if (e?.code === '23503') return reply.code(409).send({ error: 'This record is in use and cannot be changed this way' });
   throw e;
 }
 
@@ -47,17 +47,17 @@ export async function adminRoutes(app: FastifyInstance) {
   // ---------- Metadata cho form (mọi user đăng nhập) ----------
   app.get('/api/meta', { preHandler: requireAuth }, async (req, reply) => {
     const q = z.object({ companyId: z.coerce.number().int() }).safeParse(req.query);
-    if (!q.success) return reply.code(400).send({ error: 'Thiếu companyId' });
+    if (!q.success) return reply.code(400).send({ error: 'Missing companyId' });
     const companyId = q.data.companyId;
-    if (!canSeeCompany(req.me!, companyId)) return reply.code(403).send({ error: 'Không có quyền với công ty này' });
+    if (!canSeeCompany(req.me!, companyId)) return reply.code(403).send({ error: 'You do not have access to this company' });
     const [departments, categories, templates, accountants] = await Promise.all([
-      query('SELECT id, code, name FROM departments WHERE company_id=$1 AND active ORDER BY name', [companyId]),
+      query('SELECT id, code, name, name_vi FROM departments WHERE company_id=$1 AND active ORDER BY name', [companyId]),
       query(
-        'SELECT id, code, name FROM expense_categories WHERE active AND (company_id IS NULL OR company_id=$1) ORDER BY code',
+        'SELECT id, code, name, name_vi FROM expense_categories WHERE active AND (company_id IS NULL OR company_id=$1) ORDER BY code',
         [companyId],
       ),
       query(
-        `SELECT id, code, name, description, fields, require_attachment FROM form_templates
+        `SELECT id, code, name, name_vi, description, description_vi, fields, require_attachment FROM form_templates
           WHERE active AND (company_id IS NULL OR company_id=$1) ORDER BY id`,
         [companyId],
       ),
@@ -81,7 +81,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
     app.post(`/api/admin/${name}`, { preHandler: requireAdmin }, async (req, reply) => {
       const { cols, vals } = pick(cfg, req.body ?? {});
-      if (!cols.length) return reply.code(400).send({ error: 'Dữ liệu trống' });
+      if (!cols.length) return reply.code(400).send({ error: 'No data provided' });
       try {
         const row = await one(
           `INSERT INTO ${cfg.table} (${cols.join(',')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(',')}) RETURNING *`,
@@ -96,13 +96,13 @@ export async function adminRoutes(app: FastifyInstance) {
     app.put(`/api/admin/${name}/:id`, { preHandler: requireAdmin }, async (req, reply) => {
       const id = Number((req.params as any).id);
       const { cols, vals } = pick(cfg, req.body ?? {});
-      if (!cols.length) return reply.code(400).send({ error: 'Dữ liệu trống' });
+      if (!cols.length) return reply.code(400).send({ error: 'No data provided' });
       try {
         const row = await one(
           `UPDATE ${cfg.table} SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(',')} WHERE id=$${cols.length + 1} RETURNING *`,
           [...vals, id],
         );
-        if (!row) return reply.code(404).send({ error: 'Không tìm thấy' });
+        if (!row) return reply.code(404).send({ error: 'Not found' });
         return row;
       } catch (e) {
         return dbError(e, reply);
@@ -112,9 +112,9 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // ---------- Người dùng ----------
   const userBody = z.object({
-    email: z.string().email('Email không hợp lệ'),
-    fullName: z.string().min(1, 'Nhập họ tên'),
-    password: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự').optional().or(z.literal('')),
+    email: z.string().email('Invalid email address'),
+    fullName: z.string().min(1, 'Enter the full name'),
+    password: z.string().min(8, 'Password must be at least 8 characters').optional().or(z.literal('')),
     positionId: z.number().int().nullable().optional(),
     departmentId: z.number().int().nullable().optional(),
     homeCompanyId: z.number().int().nullable().optional(),
@@ -127,7 +127,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return query(
       `SELECT u.id, u.email, u.full_name, u.position_id, u.department_id, u.home_company_id,
               u.is_admin, u.active, (u.pin_hash IS NOT NULL) AS has_pin, u.created_at,
-              p.name AS position_name, d.name AS department_name,
+              u.lang, p.name AS position_name, p.name_vi AS position_name_vi, d.name AS department_name, d.name_vi AS department_name_vi,
               COALESCE(json_agg(json_build_object('companyId', uc.company_id, 'role', uc.role))
                        FILTER (WHERE uc.user_id IS NOT NULL), '[]') AS roles
          FROM users u
@@ -142,7 +142,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/api/admin/users', { preHandler: requireAdmin }, async (req, reply) => {
     const b = userBody.safeParse(req.body);
     if (!b.success) return reply.code(400).send({ error: b.error.issues[0].message });
-    if (!b.data.password) return reply.code(400).send({ error: 'Nhập mật khẩu ban đầu' });
+    if (!b.data.password) return reply.code(400).send({ error: 'Enter an initial password' });
     try {
       const id = await tx(async (c) => {
         const r = await c.query(
