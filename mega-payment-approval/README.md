@@ -8,8 +8,15 @@ Hệ thống đề nghị & duyệt thanh toán nhiều cấp, đa công ty (chi
 |---|---|---|
 | 1 | Nền tảng: đăng nhập + PIN, đa công ty, phân quyền, danh mục, biểu mẫu động, tạo/sửa/gửi phiếu, đính kèm, lịch sử xử lý | ✅ Hoàn thành |
 | 2 | Workflow duyệt theo chức danh (tối đa 3 cấp), hộp duyệt + duyệt hàng loạt (PIN), email song ngữ, ủy quyền, hàng chờ kế toán, song ngữ EN/VI | ✅ Hoàn thành |
-| 3 | Budget (chặn / không chặn), dashboard CEO/FD, thời gian xử lý, báo cáo + xuất Excel/PDF | ⏳ |
+| 3 | Budget (chặn / không chặn), dashboard CEO/FD, thời gian xử lý, báo cáo + xuất Excel/CSV/PDF | ✅ Hoàn thành |
 | 4 | Dữ liệu demo lớn, tối ưu, hướng dẫn deploy, UAT | ⏳ |
+
+## Budget, Dashboard, Báo cáo (Phase 3)
+
+- **Budget**: lập theo công ty × phòng ban × hạng mục × **tháng** (menu *Budgets*). Mỗi dòng có công tắc **Chặn** (không gửi được phiếu làm vượt) hoặc **Chỉ cảnh báo** (gửi được, người duyệt thấy cờ *Over budget*). Chỉ Admin / Giám đốc Tài chính / CEO được sửa. Tháng tính theo ngày gửi phiếu; "đã dùng" = đã duyệt + đã chi + đang chờ duyệt.
+- **Lập phiếu**: panel *Budget check* hiện ngân sách còn lại theo thời gian thực; nút Gửi bị khoá khi bị chặn.
+- **Dashboard** (`/dashboard`, CEO / FD / Admin; Giám đốc chi nhánh chỉ thấy chi nhánh mình): chi tiêu theo tháng so với budget, theo phòng ban và hạng mục, trạng thái phiếu, **thời gian xử lý theo từng cấp** và từ lúc gửi đến khi duyệt / chi, người duyệt chậm nhất, phiếu chờ lâu nhất, khoản vượt ngân sách lớn nhất, so sánh chi nhánh. Mỗi biểu đồ có nút xem dạng bảng.
+- **Báo cáo** (`/reports`): lọc chi nhánh (hoặc tất cả) × phòng ban (hoặc tất cả) × kỳ; xuất **Excel** (báo cáo đầy đủ / ngân sách và thực chi có công thức / danh sách phiếu) và **CSV**; in / lưu PDF từ trình duyệt. Phiếu chi **PDF** từng phiếu: nút *Voucher PDF* ở trang chi tiết.
 
 ## Song ngữ (EN mặc định / VI)
 

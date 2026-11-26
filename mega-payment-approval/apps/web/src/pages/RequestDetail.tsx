@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Ban, Building2, CalendarClock, Check, CheckCircle2, CircleDashed, Clock3, Download, Pencil, RotateCcw, Trash2, User2, UserCog, X } from 'lucide-react';
+import { ArrowLeft, Ban, Building2, FileDown, OctagonAlert, Printer, CalendarClock, Check, CheckCircle2, CircleDashed, Clock3, Download, Pencil, RotateCcw, Trash2, User2, UserCog, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoc, useT } from '../lib/i18n';
 import { APPROVER_LABEL, EVENT_LABEL, fmtDate, fmtDateTime, fmtMoney, fmtSize, useFetch, type Status } from '../lib/format';
 import { Button, Card, CardHeader, ErrorBox, Spinner, StatusBadge, cx, useToast } from '../components/ui';
+import { LevelChip, UsageBar, fmtCompact, levelOf } from '../components/charts';
+import { useLang } from '../lib/i18n';
 import { PinModal, type NoteMode } from '../components/PinModal';
 import AccountingActions from '../components/AccountingActions';
 import { fieldLabel, optionLabel } from './RequestForm';
@@ -27,6 +29,7 @@ export default function RequestDetail() {
   const { me } = useAuth();
   const { data: r, loading, error, reload } = useFetch<any>(`/api/requests/${id}`);
   const [act, setAct] = useState<Act | null>(null);
+  const { lang } = useLang();
 
   if (loading) return <Spinner />;
   if (error || !r) return <ErrorBox message={error ?? t('Request not found')} />;
@@ -78,11 +81,19 @@ export default function RequestDetail() {
           <p className="mt-1 text-sm text-slate-500">{r.template_name ? loc({ name: r.template_name, name_vi: r.template_name_vi }) : t('Payment request')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {r.code && <a href={`/api/requests/${r.id}/pdf?lang=${lang}`} target="_blank" rel="noreferrer"><Button variant="secondary" icon={<FileDown className="size-4" />}>{t('Voucher PDF')}</Button></a>}
           {deletable && <Button variant="danger" onClick={remove} icon={<Trash2 className="size-4" />}>{t('Delete draft')}</Button>}
           {cancellable && !deletable && <Button variant="danger" onClick={cancel} icon={<Ban className="size-4" />}>{t('Cancel request')}</Button>}
           {editable && <Link to={`/requests/${r.id}/edit`}><Button icon={<Pencil className="size-4" />}>{r.status === 'draft' ? t('Edit') : t('Edit & resubmit')}</Button></Link>}
         </div>
       </div>
+
+      {r.over_budget && ['pending', 'approved'].includes(r.status) && (
+        <div className="mb-5 flex items-start gap-3 rounded-2xl bg-red-50 p-4 ring-1 ring-red-200">
+          <OctagonAlert className="mt-0.5 size-5 shrink-0 text-red-600" />
+          <div className="text-sm"><p className="font-semibold text-red-900">{t('This request exceeds the monthly budget')}</p><p className="text-red-800">{t('Check the budget card on the right before approving.')}</p></div>
+        </div>
+      )}
 
       {r.canAct && (
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
@@ -237,6 +248,21 @@ export default function RequestDetail() {
               ))}
             </dl>
           </Card>
+
+          {r.budget?.length > 0 && r.budget.some((b: any) => b.budget !== null) && (
+            <Card>
+              <CardHeader title={t('Budget')} desc={t('Department budget for the month of submission')} />
+              <div className="space-y-4 p-5">
+                {r.budget.filter((b: any) => b.budget !== null).map((b: any) => (
+                  <div key={b.categoryId}>
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-1 text-sm"><span className="font-semibold">{loc({ name: b.categoryName, name_vi: b.categoryNameVi })}</span><LevelChip level={levelOf(b.utilization)} pct={b.utilization} /></div>
+                    <UsageBar used={b.projected} budget={b.budget} />
+                    <p className="mt-1 text-xs tabular text-slate-500">{fmtCompact(b.projected)} / {fmtCompact(b.budget)} ₫ · {b.exceeded ? <b className="text-red-700">{t('Over by')} {fmtCompact(b.projected - b.budget)} ₫</b> : <b className="text-emerald-700">{t('Left')} {fmtCompact(b.budget - b.projected)} ₫</b>}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
 
           <Card>
             <CardHeader title={t('Processing history')} desc={t('Every step of this request')} />

@@ -14,6 +14,9 @@ import { adminRoutes } from './admin.js';
 import { requestRoutes } from './requests.js';
 import { approvalRoutes } from './approvals.js';
 import { adminWorkflowRoutes } from './adminWorkflow.js';
+import { budgetRoutes } from './budgetRoutes.js';
+import { analyticsRoutes } from './analytics.js';
+import { voucherRoutes } from './voucher.js';
 import { ensureEmailTemplates, startEmailWorker } from './mailer.js';
 import { langOf, translate } from './i18n.js';
 
@@ -59,6 +62,9 @@ export async function buildApp() {
   await app.register(requestRoutes);
   await app.register(approvalRoutes);
   await app.register(adminWorkflowRoutes);
+  await app.register(budgetRoutes);
+  await app.register(analyticsRoutes);
+  await app.register(voucherRoutes);
 
 
   // Production: phục vụ luôn frontend đã build

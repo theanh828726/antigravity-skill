@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { getLang, useLoc, useT } from '../lib/i18n';
 import { fmtMoney, fmtSize, toDateInput, useFetch } from '../lib/format';
 import { Button, Card, CardHeader, ErrorBox, Field, Input, MoneyInput, PageHeader, Select, Spinner, Textarea, useToast } from '../components/ui';
+import { LevelChip, UsageBar, fmtCompact, levelOf } from '../components/charts';
 
 interface Line { categoryId: number | null; description: string; amount: number; vatRate: number }
 export interface TemplateField {
@@ -81,6 +82,20 @@ export default function RequestForm() {
   const lastNote = useMemo(() => [...(existing.data?.events ?? [])].reverse().find((e: any) => e.action === 'returned' || e.action === 'rejected') ?? null, [existing.data]);
 
   const patchLine = (i: number, p: Partial<Line>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...p } : l)));
+
+  // Live budget check (debounced): shows remaining budget and whether submission would be blocked
+  const [bp, setBp] = useState<{ rows: any[]; blocked: boolean; exceeded: boolean } | null>(null);
+  const lineKey = JSON.stringify(lines.map((l) => [l.categoryId, l.amount, l.vatRate]));
+  useEffect(() => {
+    const ls = lines.filter((l) => l.categoryId && l.amount > 0);
+    if (!companyId || !departmentId || !ls.length) { setBp(null); return; }
+    const h = setTimeout(() => {
+      api.post('/api/budget/preview', { companyId, departmentId, excludeId: savedId, lines: ls.map((l) => ({ categoryId: l.categoryId, amount: l.amount, vatRate: l.vatRate })) })
+        .then(setBp).catch(() => setBp(null));
+    }, 450);
+    return () => clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId, departmentId, savedId, lineKey]);
 
   const payload = () => ({
     companyId, templateId, departmentId, title, payeeName, payeeBank, payeeAccount, description,
@@ -258,6 +273,35 @@ export default function RequestForm() {
           </div>
         </Card>
 
+        {bp && bp.rows.length > 0 && (
+          <Card>
+            <CardHeader title={t('Budget check')} desc={t('Monthly budget of your department for the categories above')} />
+            <div className="space-y-4 p-5">
+              {bp.blocked && <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800 ring-1 ring-red-200">{t('Submission is blocked: this request would exceed a budget that does not allow overspending.')}</div>}
+              {bp.exceeded && !bp.blocked && <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 ring-1 ring-amber-200">{t('This request exceeds the budget. You can still submit it; approvers will see an over-budget warning.')}</div>}
+              {bp.rows.map((r) => {
+                const used = (r.actual ?? 0) + (r.pending ?? 0) + r.thisRequest;
+                return (
+                  <div key={r.categoryId}>
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="font-semibold">{loc({ name: r.categoryName, name_vi: r.categoryNameVi })}</span>
+                      {r.budget === null ? <span className="text-xs text-slate-400">{t('No budget set. Not checked.')}</span> : <LevelChip level={levelOf(r.utilization)} pct={r.utilization} />}
+                    </div>
+                    {r.budget !== null && <>
+                      <UsageBar used={used} budget={r.budget} />
+                      <p className="mt-1 text-xs tabular text-slate-500">
+                        {t('Budget')} {fmtCompact(r.budget)} ₫ · {t('Already used')} {fmtCompact(r.actual + r.pending)} ₫ · {t('This request')} {fmtCompact(r.thisRequest)} ₫ ·{' '}
+                        <b className={r.exceeded ? 'text-red-700' : 'text-emerald-700'}>{r.exceeded ? `${t('Over by')} ${fmtCompact(r.projected - r.budget)} ₫` : `${t('Left after this request')} ${fmtCompact(r.budget - r.projected)} ₫`}</b>
+                        {r.block && <span className="ml-1.5 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700">{t('Blocks when exceeded')}</span>}
+                      </p>
+                    </>}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        )}
+
         <Card>
           <CardHeader title={t('Accountant')} desc={t('Pick an accountant, or let the branch accounting team assign one')} />
           <div className="p-5">
@@ -303,7 +347,7 @@ export default function RequestForm() {
           <div className="text-sm"><span className="text-slate-500">{t('Total payment')}: </span><span className="text-lg font-bold tabular text-navy-800">{fmtMoney(total)}</span></div>
           <div className="flex gap-2">
             <Button variant="secondary" onClick={saveDraft} loading={busy === 'save'} icon={<Save className="size-4" />}>{t('Save draft')}</Button>
-            <Button onClick={submit} loading={busy === 'submit'} icon={<Send className="size-4" />}>{resubmit ? t('Resubmit for approval') : t('Submit for approval')}</Button>
+            <Button onClick={submit} loading={busy === 'submit'} disabled={!!bp?.blocked} icon={<Send className="size-4" />}>{resubmit ? t('Resubmit for approval') : t('Submit for approval')}</Button>
           </div>
         </div>
       </div>

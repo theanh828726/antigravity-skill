@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Banknote, Building2, ChevronDown, ClipboardCheck, FilePlus2, FileText, KeyRound, LayoutDashboard, LogOut, Menu, Settings2, ShieldAlert, X,
+  Banknote, BarChart3, Building2, ChevronDown, ClipboardCheck, FilePlus2, FileSpreadsheet, Wallet, FileText, KeyRound, LayoutDashboard, LogOut, Menu, Settings2, ShieldAlert, X,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { ROLE_LABEL, useAuth } from '../lib/auth';
@@ -37,17 +37,21 @@ function usePendingCount() {
 }
 
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
-  const { me, isAccounting, roles } = useAuth();
+  const { me, isAccounting, isViewer, roles } = useAuth();
   const t = useT();
   const pending = usePendingCount();
   const canApprove = !!me && (me.isAdmin || roles.some((r) => ['approver', 'branch_director', 'chief_accountant', 'finance_director', 'ceo'].includes(r)) || pending > 0);
 
+  const canReport = !!me && (me.isAdmin || me.companies.some((c) => c.roles.some((r) => ['ceo', 'finance_director', 'branch_director'].includes(r))));
   const items: { to: string; label: string; icon: typeof FileText; end?: boolean; badge?: number }[] = [
     { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   ];
+  if (canReport) items.push({ to: '/dashboard', label: 'Dashboard', icon: BarChart3 });
   if (canApprove) items.push({ to: '/approvals', label: 'Approvals', icon: ClipboardCheck, badge: pending });
   items.push({ to: '/requests', label: 'My requests', icon: FileText, end: true }, { to: '/requests/new', label: 'New request', icon: FilePlus2, end: true });
   if (isAccounting) items.push({ to: '/accounting', label: 'Accounting', icon: Banknote });
+  if (isViewer) items.push({ to: '/budgets', label: 'Budgets', icon: Wallet });
+  if (canReport) items.push({ to: '/reports', label: 'Reports', icon: FileSpreadsheet });
   if (me?.isAdmin) items.push({ to: '/admin', label: 'Settings', icon: Settings2 });
 
   return (

@@ -10,7 +10,7 @@ export async function approvalRoutes(app: FastifyInstance) {
   async function inbox(userId: number, companyId: number) {
     const rows = await query<any>(
       `SELECT pr.id, pr.code, pr.title, pr.total_amount, pr.payee_name, pr.submitted_at, pr.round, pr.company_id, pr.department_id,
-              pr.requester_id, COALESCE(p.level,0) AS requester_level,
+              pr.over_budget, pr.requester_id, COALESCE(p.level,0) AS requester_level,
               rs.step_no, rs.approver_type, rs.activated_at,
               u.full_name AS requester_name, d.name AS department_name, d.name_vi AS department_name_vi,
               (SELECT count(*)::int FROM request_steps x WHERE x.request_id=pr.id AND x.round=pr.round AND x.status<>'skipped') AS step_total,

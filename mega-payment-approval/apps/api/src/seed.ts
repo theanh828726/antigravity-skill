@@ -162,12 +162,15 @@ async function main() {
     U[co].tpmkt = await addUser(`tp.mkt.${k}@mega.vn`, `Phạm Thị Lan (Marketing head ${co})`, { pos: 'TP', company: co, dept: 'MKT', roles: [[co, 'approver']] });
     U[co].tpkv = await addUser(`tp.kv.${k}@mega.vn`, `Ngô Thanh Sơn (Logistics head ${co})`, { pos: 'TP', company: co, dept: 'KV', roles: [[co, 'approver']] });
     U[co].tpit = await addUser(`tp.it.${k}@mega.vn`, `Vũ Hải Đăng (IT head ${co})`, { pos: 'TP', company: co, dept: 'IT', roles: [[co, 'approver']] });
+    U[co].tphc = await addUser(`tp.hc.${k}@mega.vn`, `Trịnh Quang Huy (Admin head ${co})`, { pos: 'TP', company: co, dept: 'HC', roles: [[co, 'approver']] });
+    U[co].tpns = await addUser(`tp.ns.${k}@mega.vn`, `Lâm Bích Ngọc (HR head ${co})`, { pos: 'TP', company: co, dept: 'NS', roles: [[co, 'approver']] });
     U[co].ktt = await addUser(`ktt.${k}@mega.vn`, `Võ Thị Mai (Chief accountant ${co})`, { pos: 'TP', company: co, dept: 'KT', lang: 'vi', roles: [[co, 'chief_accountant']] });
     U[co].kt1 = await addUser(`kt1.${k}@mega.vn`, `Đỗ Thanh Tâm (Accountant ${co})`, { pos: 'CV', company: co, dept: 'KT', roles: [[co, 'accountant']] });
     U[co].kt2 = await addUser(`kt2.${k}@mega.vn`, `Hoàng Gia Bảo (Accountant ${co})`, { pos: 'CV', company: co, dept: 'KT', roles: [[co, 'accountant']] });
     const reqs: [string, string, string, string, string][] = [
       ['nv.kd1', 'kd1', 'Nguyễn Văn An', 'NV', 'KD'], ['nv.kd2', 'kd2', 'Trần Thị Bích', 'NV', 'KD'],
       ['nv.mkt', 'mkt', 'Lý Minh Châu', 'CV', 'MKT'], ['nv.kv', 'kv', 'Phan Quốc Dũng', 'NV', 'KV'],
+      ['nv.it', 'it', 'Hoàng Anh Tuấn', 'NV', 'IT'], ['nv.hc', 'hc', 'Bùi Thu Hà', 'NV', 'HC'], ['nv.ns', 'ns', 'Đặng Mỹ Linh', 'NV', 'NS'],
     ];
     for (const [u, key, name, pos, dept] of reqs) U[co][key] = await addUser(`${u}.${k}@mega.vn`, `${name} (${co})`, { pos, company: co, dept, roles: [[co, 'requester']] });
   }
@@ -222,7 +225,145 @@ async function main() {
   await act(s8, 'tpkv', 'approve'); await act(s8, 'gd', 'approve'); await act(s8, 'ktt', 'approve');
   await query(`UPDATE payment_requests SET status='paid', paid_at=now() - interval '1 day', paid_by=$2, accountant_id=$2, voucher_no='PC-2026-0412', completed_at=now() WHERE id=$1`, [s8, U[co].kt1]);
   await query(`INSERT INTO request_events (request_id, actor_id, action, from_status, to_status, round, note) VALUES ($1,$2,'paid','approved','paid',1,'PC-2026-0412')`, [s8, U[co].kt1]);
-  await query(`INSERT INTO code_counters (company_id, year, seq) VALUES ($1, 2026, $2)`, [cid, seq]);
+
+
+  // ===== Dữ liệu demo lớn: ~620 phiếu / 6 tháng, mô phỏng theo luồng duyệt thật =====
+  let rs = 20260101;
+  const rnd = () => { rs |= 0; rs = (rs + 0x6d2b79f5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  const wpick = <T,>(a: [T, number][]) => { let r = rnd() * a.reduce((s, x) => s + x[1], 0); for (const [v, w] of a) { if ((r -= w) <= 0) return v; } return a[0][0]; };
+  const expo = (mean: number) => -Math.log(1 - rnd()) * mean;
+  const HOURS = 3600_000;
+  const KEY_DEPT: Record<string, string> = { kd1: 'KD', kd2: 'KD', mkt: 'MKT', kv: 'KV', it: 'IT', hc: 'HC', ns: 'NS' };
+  const HEAD_KEY: Record<string, string> = { KD: 'tpkd', MKT: 'tpmkt', KV: 'tpkv', IT: 'tpit', HC: 'tphc', NS: 'tpns' };
+  const DEPT_CATS: Record<string, [number, number][]> = {
+    KD: [[3, 4], [2, 3], [1, 2], [4, 1]], MKT: [[2, 6], [1, 3], [3, 1]], KV: [[1, 4], [6, 3], [7, 2], [0, 2], [8, 1]],
+    IT: [[0, 4], [1, 4], [4, 1]], HC: [[4, 3], [8, 3], [7, 2], [6, 2]], NS: [[5, 5], [1, 2], [3, 1]],
+  };
+  const RANGE: [number, number][] = [[15, 250], [5, 80], [10, 150], [2, 40], [1, 15], [20, 300], [3, 60], [30, 120], [2, 30], [5, 50]];
+  const TITLE: string[][] = [
+    ['Raw material purchase', 'Packaging supplies', 'Laboratory consumables'], ['Outsourced services', 'Consulting fee', 'Logistics service'],
+    ['Online advertising', 'Event sponsorship', 'Promotional materials'], ['Business trip expenses', 'Customer visit travel', 'Training trip'],
+    ['Office supplies', 'Stationery order', 'Printing'], ['Payroll supplement', 'Staff welfare', 'Team activity'],
+    ['Equipment repair', 'Facility maintenance', 'Air-conditioning service'], ['Premises rent', 'Warehouse rent'], ['Electricity & water', 'Internet & phone'], ['License fee', 'Tax payment'],
+  ];
+  const PAYEE = ['An Phat Trading', 'Viet Hung Co., Ltd', 'Saigon Supplies JSC', 'Hoang Long Services', 'Sunrise Media', 'Delta Logistics', 'Phu Thinh Engineering', 'Green Office', 'Minh Anh Consulting', 'Thanh Cong Print', 'Pacific Travel', 'Bright Tech Vietnam'];
+  const SLOW = (mean: number, p: number, slowMean: number) => 0.5 + expo(mean) + (rnd() < p ? expo(slowMean) : 0);
+  const HRS: Record<string, () => number> = {
+    dept_head: () => SLOW(5, 0.12, 48), branch_director: () => SLOW(11, 0.10, 60), chief_accountant: () => SLOW(8, 0.08, 40),
+  };
+  const FAIL: Record<string, number> = { dept_head: 0.06, branch_director: 0.035, chief_accountant: 0.025 };
+  const chiefKey = 'ktt', gdKey = 'gd';
+  const cnt: Record<string, number> = { HCM: seq, HN: 0, DN: 0, CT: 0, HP: 0 };
+  const now = Date.now();
+  const insEv = (rid: number, actor: number | null, action: string, from: string | null, to: string | null, at: Date, step: number | null, note: string | null = null) =>
+    query(`INSERT INTO request_events (request_id, actor_id, action, from_status, to_status, step, round, note, created_at) VALUES ($1,$2,$3,$4,$5,$6,1,$7,$8)`, [rid, actor, action, from, to, step, note, at]);
+
+  for (let i = 0; i < 620; i++) {
+    const c = wpick<string>([['HCM', 38], ['HN', 24], ['DN', 15], ['CT', 12], ['HP', 11]]);
+    const ukey = pick(Object.keys(KEY_DEPT));
+    const dept = KEY_DEPT[ukey];
+    const requester = U[c][ukey];
+    const mainCat = wpick<number>(DEPT_CATS[dept]);
+    const nLines = wpick<number>([[1, 70], [2, 25], [3, 5]]);
+    const [lo, hi] = RANGE[mainCat];
+    const base = Math.round((lo * Math.pow(hi / lo, rnd())) * 10) / 10 * 1_000_000;
+    const lines: { cat: number; amount: number; vat: number }[] = [];
+    for (let k = 0; k < nLines; k++) lines.push({ cat: k === 0 ? mainCat : wpick<number>(DEPT_CATS[dept]), amount: Math.round((base / nLines) / 100_000) * 100_000 || 100_000, vat: pick([0, 8, 10, 10]) });
+    const total = lines.reduce((s, l) => s + Math.round(l.amount * (1 + l.vat / 100)), 0);
+    const submitted = new Date(now - (2 + rnd() * 178) * 24 * HOURS);
+    submitted.setUTCHours(1 + Math.floor(rnd() * 9), Math.floor(rnd() * 60), 0, 0);   // giờ hành chính (UTC+7)
+    const title = `${pick(TITLE[mainCat])} – ${submitted.toLocaleString('en', { month: 'long', timeZone: 'UTC' })}`;
+    const payee = pick(PAYEE);
+    const roll = rnd();
+    const draft = roll < 0.03;
+    const cancelled = !draft && roll < 0.05;
+    const code = draft ? null : `${c}-2026-${String(++cnt[c]).padStart(5, '0')}`;
+
+    // mô phỏng tiến trình duyệt
+    const chain = [{ type: 'dept_head', who: U[c][HEAD_KEY[dept]] }, { type: 'branch_director', who: U[c][gdKey] }, { type: 'chief_accountant', who: U[c][chiefKey] }];
+    const steps: { no: number; type: string; status: string; act: Date | null; at: Date | null; who: number | null }[] = [];
+    let t = submitted.getTime();
+    let status = draft ? 'draft' : cancelled ? 'cancelled' : 'pending';
+    let approvedAt: Date | null = null, paidAt: Date | null = null, stopped = false;
+    if (!draft && !cancelled) {
+      for (let s = 0; s < chain.length; s++) {
+        if (stopped) { steps.push({ no: s + 1, type: chain[s].type, status: 'waiting', act: null, at: null, who: null }); continue; }
+        const activated = new Date(t);
+        const actTime = t + HRS[chain[s].type]() * HOURS;
+        if (actTime > now) { steps.push({ no: s + 1, type: chain[s].type, status: 'pending', act: activated, at: null, who: null }); stopped = true; status = 'pending'; continue; }
+        if (rnd() < FAIL[chain[s].type]) {
+          const bad = rnd() < 0.6 ? 'returned' : 'rejected';
+          steps.push({ no: s + 1, type: chain[s].type, status: bad, act: activated, at: new Date(actTime), who: chain[s].who });
+          status = bad; stopped = true; continue;
+        }
+        steps.push({ no: s + 1, type: chain[s].type, status: 'approved', act: activated, at: new Date(actTime), who: chain[s].who });
+        t = actTime;
+        if (s === chain.length - 1) {
+          approvedAt = new Date(t); status = 'approved';
+          const payAt = t + (2 + expo(20) + (rnd() < 0.12 ? expo(70) : 0)) * HOURS;
+          if (payAt <= now) { paidAt = new Date(payAt); status = 'paid'; }
+        }
+      }
+    }
+    const acc = status === 'paid' || (status === 'approved' && rnd() < 0.5) ? U[c][rnd() < 0.5 ? 'kt1' : 'kt2'] : null;
+    const curStep = status === 'pending' ? (steps.find((x) => x.status === 'pending')?.no ?? 0) : 0;
+    const r = await query(
+      `INSERT INTO payment_requests (code, company_id, template_id, requester_id, department_id, title, payee_name, total_amount, status, current_step, round,
+         accountant_id, submitted_at, approved_at, paid_at, paid_by, voucher_no, completed_at, form_data, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,1,$11,$12,$13,$14,$15,$16,$17,$18,$19,$19) RETURNING id`,
+      [code, companyIds[c], tplIds[0], requester, deptIds[c][dept], title, payee, total, status, curStep, acc,
+        draft ? null : submitted, approvedAt, paidAt, paidAt ? acc : null, paidAt ? `PC-2026-${String(1000 + i)}` : null,
+        paidAt ?? (['rejected', 'cancelled'].includes(status) ? submitted : null), JSON.stringify({ invoice_no: `INV-${20000 + i}`, payment_method: 'Bank transfer' }), submitted]);
+    const id = r[0].id as number;
+    for (let k = 0; k < lines.length; k++) await query('INSERT INTO request_lines (request_id, category_id, description, amount, vat_rate, sort) VALUES ($1,$2,$3,$4,$5,$6)', [id, catIds[lines[k].cat], title, lines[k].amount, lines[k].vat, k]);
+    await insEv(id, requester, 'created', null, 'draft', submitted, null);
+    if (draft) continue;
+    await insEv(id, requester, 'submitted', 'draft', 'pending', submitted, 1);
+    for (const s of steps) {
+      await query(`INSERT INTO request_steps (request_id, round, step_no, approver_type, status, acted_by, acted_at, activated_at) VALUES ($1,1,$2,$3,$4,$5,$6,$7)`, [id, s.no, s.type, s.status, s.who, s.at, s.act]);
+      if (s.at) await insEv(id, s.who, s.status, 'pending', s.status === 'approved' ? (s.no === 3 ? 'approved' : 'pending') : s.status, s.at, s.no, s.status === 'approved' ? null : 'See notes in the request.');
+    }
+    if (cancelled) await insEv(id, requester, 'cancelled', 'pending', 'cancelled', new Date(submitted.getTime() + 3 * HOURS), null);
+    if (paidAt) await insEv(id, acc, 'paid', 'approved', 'paid', paidAt, null, `PC-2026-${String(1000 + i)}`);
+  }
+  for (const [c, n] of Object.entries(cnt)) if (n) await query(`INSERT INTO code_counters (company_id, year, seq) VALUES ($1, 2026, $2) ON CONFLICT (company_id, year) DO UPDATE SET seq = EXCLUDED.seq`, [companyIds[c], n]);
+
+  // ===== Ngân sách: theo tháng thực tế ± biên độ; một số dòng bật "chặn khi vượt" =====
+  const used = await query<any>(
+    `SELECT pr.company_id, pr.department_id, l.category_id, date_trunc('month', pr.submitted_at)::date AS m, sum(round(l.amount*(1+l.vat_rate/100))) AS used
+       FROM request_lines l JOIN payment_requests pr ON pr.id=l.request_id
+      WHERE pr.status IN ('pending','approved','paid') AND pr.submitted_at IS NOT NULL GROUP BY 1,2,3,4`);
+  const groups = new Map<string, { co: number; d: number; ca: number; byM: Map<string, number> }>();
+  for (const u of used) {
+    const k = `${u.company_id}|${u.department_id}|${u.category_id}`;
+    if (!groups.has(k)) groups.set(k, { co: u.company_id, d: u.department_id, ca: u.category_id, byM: new Map() });
+    groups.get(k)!.byM.set(new Date(u.m).toISOString().slice(0, 7), Number(u.used));
+  }
+  const months: string[] = [];
+  const cur = new Date(); cur.setUTCDate(1);
+  for (let k = -6; k <= 2; k++) months.push(new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + k, 1)).toISOString().slice(0, 7));
+  let nb = 0;
+  for (const g of groups.values()) {
+    const vals = [...g.byM.values()];
+    const avg = vals.reduce((s, v) => s + v, 0) / Math.max(vals.length, 1);
+    const block = rnd() < 0.18;
+    for (const ym of months) {
+      const baseAmt = g.byM.get(ym) ?? avg;
+      const amount = Math.max(2_000_000, Math.round((baseAmt * (0.92 + rnd() * 0.6)) / 1_000_000) * 1_000_000);
+      await query(`INSERT INTO budgets (company_id, department_id, category_id, year, month, amount, block_on_exceed) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+        [g.co, g.d, g.ca, Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), amount, block]);
+      nb++;
+    }
+  }
+  await query(
+    `UPDATE payment_requests pr SET over_budget = TRUE WHERE pr.status IN ('pending','approved','paid') AND EXISTS (
+       SELECT 1 FROM request_lines l JOIN budgets b ON b.company_id=pr.company_id AND b.department_id=pr.department_id AND b.category_id=l.category_id
+          AND b.year=extract(year FROM pr.submitted_at) AND b.month=extract(month FROM pr.submitted_at)
+        WHERE l.request_id=pr.id AND (SELECT sum(round(l2.amount*(1+l2.vat_rate/100))) FROM request_lines l2 JOIN payment_requests p2 ON p2.id=l2.request_id
+              WHERE p2.company_id=pr.company_id AND p2.department_id=pr.department_id AND l2.category_id=l.category_id
+                AND p2.status IN ('pending','approved','paid') AND date_trunc('month',p2.submitted_at)=date_trunc('month',pr.submitted_at)) > b.amount)`);
+  console.log(`Demo data: 620 requests, ${nb} budget lines.`);
 
   console.log(`Seed done: ${COMPANIES.length} branches, ${(await query('SELECT count(*)::int AS n FROM users'))[0].n} users, ${seq + 1} sample requests.`);
   console.log(`Demo accounts: admin@mega.vn, ceo@mega.vn, fd@mega.vn, nv.kd1.hcm@mega.vn ...  Password: ${DEMO_PASSWORD}  PIN: ${DEMO_PIN}`);

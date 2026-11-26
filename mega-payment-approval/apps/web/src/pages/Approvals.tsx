@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ClipboardCheck, RotateCcw, Search, X } from 'lucide-react';
+import { Check, ClipboardCheck, OctagonAlert, RotateCcw, Search, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoc, useT } from '../lib/i18n';
@@ -92,6 +92,7 @@ export default function Approvals() {
                         <Link to={`/requests/${r.id}`} className="block truncate font-semibold hover:text-brand-700">{r.title}</Link>
                         <span className="font-mono text-xs text-slate-500">{r.code}</span>
                         {r.round > 1 && <span className="ml-2 rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700">{t('resubmitted')}</span>}
+                        {r.over_budget && <span className="ml-2 inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700"><OctagonAlert className="size-3" />{t('Over budget')}</span>}
                       </td>
                       <td className="px-3 py-3.5 text-slate-600">{r.requester_name.replace(/\s*\(.*\)/, '')}<span className="block text-xs text-slate-400">{loc({ name: r.department_name, name_vi: r.department_name_vi })}</span></td>
                       <td className="px-3 py-3.5">

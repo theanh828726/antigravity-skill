@@ -8,7 +8,8 @@ import { z } from 'zod';
 import { one, pool, query, tx } from './db.js';
 import { canSeeCompany, isCompanyViewer, requireAuth, rolesIn, type AuthUser } from './auth.js';
 import { config } from './config.js';
-import { delegatesOf, eligibility, poolFor, startWorkflow, type ApproverType } from './workflow.js';
+import { HttpError, eligibility, poolFor, startWorkflow, type ApproverType } from './workflow.js';
+import { budgetStatus } from './budget.js';
 
 const EDITABLE = ['draft', 'returned', 'rejected'];
 
@@ -81,7 +82,7 @@ function canView(user: AuthUser, r: { requester_id: number; company_id: number }
 }
 
 /** Người duyệt (hoặc người được ủy quyền) cũng được xem phiếu của mình/được giao. */
-async function canViewReq(user: AuthUser, r: { id: number; requester_id: number; company_id: number }) {
+export async function canViewReq(user: AuthUser, r: { id: number; requester_id: number; company_id: number }) {
   if (canView(user, r)) return true;
   if (await one('SELECT 1 FROM request_steps WHERE request_id=$1 AND acted_by=$2 LIMIT 1', [r.id, user.id])) return true;
   const ctx = await one<any>(
@@ -93,7 +94,7 @@ async function canViewReq(user: AuthUser, r: { id: number; requester_id: number;
   return false;
 }
 
-async function loadFull(id: number, user?: AuthUser) {
+export async function loadFull(id: number, user?: AuthUser) {
   const r = await one<any>(
     `SELECT pr.*, u.full_name AS requester_name, u.email AS requester_email,
             c.name AS company_name, c.name_vi AS company_name_vi, c.code AS company_code,
@@ -144,7 +145,11 @@ async function loadFull(id: number, user?: AuthUser) {
     const el = await eligibility(pool, user.id, pend.approver_type, r);
     if (el.ok) canAct = { stepNo: pend.step_no, onBehalfOf: el.onBehalfOf };
   }
-  return { ...r, lines, attachments, events, steps, canAct };
+  const budget = await budgetStatus(pool, {
+    companyId: r.company_id, departmentId: r.department_id, excludeId: id, at: r.submitted_at,
+    lines: lines.map((l: any) => ({ categoryId: l.category_id, amount: l.amount, vatRate: Number(l.vat_rate) })),
+  });
+  return { ...r, lines, attachments, events, steps, canAct, budget };
 }
 
 async function writeLines(c: PoolClient, requestId: number, lines: z.infer<typeof lineSchema>[]) {
@@ -308,6 +313,13 @@ export async function requestRoutes(app: FastifyInstance) {
         return fail(reply, 400, `Please enter: ${f.label}`);
       }
     }
+    const bs = await budgetStatus(pool, {
+      companyId: r.company_id, departmentId: r.department_id, excludeId: id,
+      lines: r.lines.map((l: any) => ({ categoryId: l.category_id, amount: l.amount, vatRate: Number(l.vat_rate) })),
+    });
+    const blocked = bs.filter((x) => x.blocked);
+    if (blocked.length) throw new HttpError(409, `Budget exceeded and blocked: ${blocked.map((x) => x.categoryName).join(', ')}`);
+    const overBudget = bs.some((x) => x.exceeded);
     const resubmit = r.status === 'returned' || r.status === 'rejected';
     const note = (req.body as any)?.note ?? null;
     await tx(async (c) => {
@@ -315,8 +327,8 @@ export async function requestRoutes(app: FastifyInstance) {
       const round = resubmit ? r.round + 1 : r.round;
       await c.query(
         `UPDATE payment_requests SET code=$2, status='pending', round=$3, current_step=1,
-           submitted_at=COALESCE(submitted_at, now()), updated_at=now() WHERE id=$1`,
-        [id, code, round],
+           submitted_at=now(), over_budget=$4, budget_note=$5, updated_at=now() WHERE id=$1`,
+        [id, code, round, overBudget, overBudget ? JSON.stringify(bs.filter((x) => x.exceeded)) : null],
       );
       await logEvent(c, id, req.me!.id, resubmit ? 'resubmitted' : 'submitted', r.status, 'pending', round, note, 1);
       await startWorkflow(c, id);
