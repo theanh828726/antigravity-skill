@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { one, query, tx } from './db.js';
 import { canSeeCompany, requireAdmin, requireAuth } from './auth.js';
+import { randomBytes } from 'node:crypto';
 import { hashSecret } from './security.js';
 
 const ROLES = ['requester', 'approver', 'branch_director', 'accountant', 'chief_accountant', 'finance_director', 'ceo'] as const;
@@ -134,7 +135,7 @@ export async function adminRoutes(app: FastifyInstance) {
          LEFT JOIN positions p ON p.id=u.position_id
          LEFT JOIN departments d ON d.id=u.department_id
          LEFT JOIN user_companies uc ON uc.user_id=u.id
-        GROUP BY u.id, p.name, d.name
+        GROUP BY u.id, p.id, d.id
         ORDER BY u.full_name`,
     );
   });
@@ -225,5 +226,76 @@ export async function adminRoutes(app: FastifyInstance) {
     const id = Number((req.params as any).id);
     await query('UPDATE users SET pin_hash=NULL, pin_failed=0, pin_locked_until=NULL WHERE id=$1', [id]);
     return { ok: true };
+  });
+  // ---------- Nhập người dùng hàng loạt từ CSV (xem trước + tạo) ----------
+  const importRow = z.object({
+    email: z.string().default(''), fullName: z.string().default(''), positionCode: z.string().optional(), companyCode: z.string().optional(),
+    departmentCode: z.string().optional(), roles: z.string().optional(), lang: z.string().optional(), password: z.string().optional(),
+  });
+  app.post('/api/admin/users/import', { preHandler: requireAdmin }, async (req, reply) => {
+    const b = z.object({ dryRun: z.boolean().default(true), rows: z.array(importRow).min(1).max(1000) }).safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ error: 'Invalid parameters' });
+
+    const companies = new Map((await query<any>('SELECT id, code FROM companies WHERE active')).map((c) => [c.code.toLowerCase(), c.id as number]));
+    const positions = new Map((await query<any>('SELECT id, code FROM positions WHERE active')).map((p) => [p.code.toLowerCase(), p.id as number]));
+    const depts = new Map((await query<any>('SELECT id, company_id, code FROM departments WHERE active')).map((d) => [`${d.company_id}|${d.code.toLowerCase()}`, d.id as number]));
+    const existing = new Set((await query<any>('SELECT email FROM users')).map((u) => u.email.toLowerCase()));
+    const seen = new Set<string>();
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const strong = () => `${randomBytes(18).toString('base64').replace(/[+/=]/g, '').slice(0, 12)}a9!`;
+
+    type Err = { code: string; value?: string };
+    const out = b.data.rows.map((r, i) => {
+      const errors: Err[] = [];
+      const email = r.email.trim().toLowerCase();
+      if (!emailRe.test(email)) errors.push({ code: 'email_invalid', value: r.email });
+      else if (existing.has(email)) errors.push({ code: 'email_exists', value: email });
+      else if (seen.has(email)) errors.push({ code: 'email_duplicate', value: email });
+      seen.add(email);
+      if (!r.fullName.trim()) errors.push({ code: 'name_missing' });
+      const posCode = r.positionCode?.trim();
+      const positionId = posCode ? positions.get(posCode.toLowerCase()) ?? null : null;
+      if (posCode && !positionId) errors.push({ code: 'position_unknown', value: posCode });
+      const coCode = r.companyCode?.trim();
+      const all = coCode?.toLowerCase() === 'all';
+      const companyId = coCode && !all ? companies.get(coCode.toLowerCase()) ?? null : null;
+      if (coCode && !all && !companyId) errors.push({ code: 'company_unknown', value: coCode });
+      const dCode = r.departmentCode?.trim();
+      let departmentId: number | null = null;
+      if (dCode) {
+        if (!companyId) errors.push({ code: 'department_needs_company', value: dCode });
+        else { departmentId = depts.get(`${companyId}|${dCode.toLowerCase()}`) ?? null; if (!departmentId) errors.push({ code: 'department_unknown', value: dCode }); }
+      }
+      const roles = (r.roles ?? '').split(/[;,|]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+      for (const ro of roles) if (!(ROLES as readonly string[]).includes(ro)) errors.push({ code: 'role_unknown', value: ro });
+      if (roles.length && !coCode) errors.push({ code: 'roles_need_company' });
+      const lang = (r.lang?.trim().toLowerCase() || 'en');
+      if (lang !== 'en' && lang !== 'vi') errors.push({ code: 'lang_invalid', value: r.lang });
+      if (r.password && r.password.length < 8) errors.push({ code: 'password_short' });
+      return { line: i + 2, email, fullName: r.fullName.trim(), positionId, companyId, all, departmentId, roles, lang: lang as 'en' | 'vi', password: r.password || undefined, errors };
+    });
+
+    const valid = out.filter((o) => !o.errors.length);
+    if (b.data.dryRun) {
+      return { dryRun: true, total: out.length, valid: valid.length, rows: out.map((o) => ({ line: o.line, email: o.email, fullName: o.fullName, ok: !o.errors.length, errors: o.errors })) };
+    }
+
+    const created: { email: string; fullName: string; password: string }[] = [];
+    await tx(async (c) => {
+      for (const o of valid) {
+        const password = o.password ?? strong();
+        const r = await c.query(
+          `INSERT INTO users (email, full_name, password_hash, position_id, department_id, home_company_id, lang, must_change_pw)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE) RETURNING id`,
+          [o.email, o.fullName, await hashSecret(password), o.positionId, o.departmentId, o.companyId, o.lang]);
+        const targets = o.all ? [...companies.values()] : o.companyId ? [o.companyId] : [];
+        for (const co of targets) for (const role of o.roles) {
+          await c.query('INSERT INTO user_companies (user_id, company_id, role) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [r.rows[0].id, co, role]);
+        }
+        created.push({ email: o.email, fullName: o.fullName, password });
+      }
+    });
+    await query(`INSERT INTO audit_logs (user_id, action, entity, detail, ip) VALUES ($1,'users_import','user',$2,$3)`, [req.me!.id, JSON.stringify({ created: created.length, skipped: out.length - created.length }), req.ip]);
+    return { dryRun: false, total: out.length, created, skipped: out.filter((o) => o.errors.length).map((o) => ({ line: o.line, email: o.email, errors: o.errors })) };
   });
 }

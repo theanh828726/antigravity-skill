@@ -4,3 +4,5 @@ dist/
 apps/api/uploads/
 *.log
 .DS_Store
+backups/
+.env.tmp

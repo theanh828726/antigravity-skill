@@ -12,6 +12,7 @@ export interface AuthUser {
   fullName: string;
   isAdmin: boolean;
   hasPin: boolean;
+  mustChangePw: boolean;
   lang: 'en' | 'vi';
   position: { id: number; name: string; name_vi: string | null } | null;
   department: { id: number; name: string; name_vi: string | null } | null;
@@ -50,6 +51,7 @@ export async function loadUser(id: number): Promise<AuthUser | null> {
     fullName: u.full_name,
     isAdmin: u.is_admin,
     hasPin: !!u.pin_hash,
+    mustChangePw: !!u.must_change_pw,
     lang: u.lang === 'vi' ? 'vi' : 'en',
     position: u.position_id ? { id: u.position_id, name: u.position_name, name_vi: u.position_name_vi } : null,
     department: u.department_id ? { id: u.department_id, name: u.department_name, name_vi: u.department_name_vi } : null,
@@ -90,7 +92,7 @@ export function isCompanyViewer(user: AuthUser, companyId: number) {
 }
 
 export async function authRoutes(app: FastifyInstance) {
-  app.post('/api/auth/login', async (req, reply) => {
+  app.post('/api/auth/login', { config: { rateLimit: { max: config.loginRateLimit, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = z.object({ email: z.string().email(), password: z.string().min(1) }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'Invalid email or password format' });
     const email = body.data.email.toLowerCase();
@@ -110,7 +112,7 @@ export async function authRoutes(app: FastifyInstance) {
       path: '/',
       httpOnly: true,
       sameSite: 'lax',
-      secure: config.isProd,
+      secure: config.secureCookies,
       maxAge: 12 * 3600,
     });
     await query('INSERT INTO audit_logs(user_id, action, ip) VALUES ($1,$2,$3)', [row.id, 'login', req.ip]);
@@ -158,7 +160,7 @@ export async function authRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post('/api/auth/verify-pin', { preHandler: requireAuth }, async (req, reply) => {
+  app.post('/api/auth/verify-pin', { preHandler: requireAuth, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const b = z.object({ pin: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
     if (!b.success) return reply.code(400).send({ error: 'PIN must be exactly 6 digits' });
     const r = await checkPin(req.me!.id, b.data.pin);

@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Building2, CalendarRange, Layers } from 'lucide-react';
 import { useLoc, useT } from '../lib/i18n';
-import { useFetch } from '../lib/format';
+import { localIso, useFetch } from '../lib/format';
 import { cx } from './ui';
 
 type Preset = 'm0' | 'm3' | 'm6' | 'ytd' | 'custom';
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const first = (back: number) => { const n = new Date(); return iso(new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - back, 1))); };
+const iso = localIso;
+const first = (back: number) => { const n = new Date(); return iso(new Date(n.getFullYear(), n.getMonth() - back, 1)); };
 
 export function rangeOf(p: Preset, custom: { from: string; to: string }) {
   const today = iso(new Date());
   if (p === 'm0') return { from: first(0), to: today };
   if (p === 'm3') return { from: first(2), to: today };
   if (p === 'm6') return { from: first(5), to: today };
-  if (p === 'ytd') return { from: `${new Date().getUTCFullYear()}-01-01`, to: today };
+  if (p === 'ytd') return { from: `${new Date().getFullYear()}-01-01`, to: today };
   return custom;
 }
 

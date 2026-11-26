@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Eye, Mail, Pencil, Plus, Send, ShieldOff, Trash2 } from 'lucide-react';
+import { ArrowRight, Eye, FileUp, Mail, Pencil, Plus, Send, ShieldOff, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ROLE_LABEL, type Role } from '../../lib/auth';
 import { useLoc, useT } from '../../lib/i18n';
 import { APPROVER_LABEL, fmtDateTime, useFetch } from '../../lib/format';
+import ImportUsers from '../../components/ImportUsers';
 import { Button, Card, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, cx, useToast } from '../../components/ui';
 
 type Row = Record<string, any>;
@@ -191,6 +192,7 @@ function Users() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState('');
+  const [imp, setImp] = useState(false);
 
   const rows = useMemo(() => (users.data ?? []).filter((u) => !q || `${u.full_name} ${u.email}`.toLowerCase().includes(q.toLowerCase())), [users.data, q]);
 
@@ -225,8 +227,12 @@ function Users() {
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search by name or email…')} className="max-w-xs" aria-label={t('Search users')} />
-        <Button onClick={() => open(null)} icon={<Plus className="size-4" />}>{t('Add user')}</Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => setImp(true)} icon={<FileUp className="size-4" />}>{t('Import CSV')}</Button>
+          <Button onClick={() => open(null)} icon={<Plus className="size-4" />}>{t('Add user')}</Button>
+        </div>
       </div>
+      <ImportUsers open={imp} onClose={() => setImp(false)} onDone={users.reload} />
       {users.loading ? <Spinner /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { localMonthSql, localYearMonth } from './tz.js';
 
 type Db = Pick<PoolClient, 'query'>;
 
@@ -30,8 +31,7 @@ export async function budgetStatus(db: Db, o: {
 }): Promise<BudgetRow[]> {
   if (!o.departmentId) return [];
   const at = o.at ? new Date(o.at) : new Date();
-  const year = at.getUTCFullYear();
-  const month = at.getUTCMonth() + 1;
+  const { year, month } = localYearMonth(at);
 
   const byCat = new Map<number, number>();
   for (const l of o.lines) {
@@ -51,7 +51,7 @@ export async function budgetStatus(db: Db, o: {
            FROM request_lines l JOIN payment_requests pr ON pr.id=l.request_id
           WHERE l.category_id=ec.id AND pr.company_id=$1 AND pr.department_id=$2
             AND pr.status IN ('pending','approved','paid')
-            AND date_trunc('month', pr.submitted_at) = make_date($4,$5,1)
+            AND ${localMonthSql('pr.submitted_at')} = make_date($4,$5,1)
             AND ($6::int IS NULL OR pr.id <> $6)
        ) u ON TRUE
       WHERE ec.id = ANY($3)`,

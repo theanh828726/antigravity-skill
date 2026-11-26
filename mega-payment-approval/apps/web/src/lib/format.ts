@@ -16,7 +16,9 @@ export const fmtDateTime = (s?: string | null) => {
   return `${d.toLocaleTimeString(localeOf(), { hour: '2-digit', minute: '2-digit' })} · ${fmtDate(s)}`;
 };
 export const toDateInput = (s?: string | null) => (s ? new Date(s).toISOString().slice(0, 10) : '');
-export const todayInput = () => new Date().toISOString().slice(0, 10);
+/** YYYY-MM-DD in the browser's local calendar (not UTC) */
+export const localIso = (d: Date = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const todayInput = () => localIso();
 
 export const fmtSize = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 

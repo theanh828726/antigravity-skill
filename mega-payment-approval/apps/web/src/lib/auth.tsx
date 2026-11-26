@@ -10,6 +10,7 @@ export interface Me {
   fullName: string;
   isAdmin: boolean;
   hasPin: boolean;
+  mustChangePw: boolean;
   lang: 'en' | 'vi';
   position: { id: number; name: string; name_vi: string | null } | null;
   department: { id: number; name: string; name_vi: string | null } | null;

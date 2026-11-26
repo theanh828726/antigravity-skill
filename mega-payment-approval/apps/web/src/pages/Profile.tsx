@@ -19,7 +19,7 @@ export default function Profile() {
     ev.preventDefault(); setE1('');
     if (next !== next2) return setE1(t('The passwords do not match'));
     setB1(true);
-    try { await api.post('/api/me/password', { current: cur, next }); toast('ok', t('Password changed')); setCur(''); setNext(''); setNext2(''); }
+    try { await api.post('/api/me/password', { current: cur, next }); toast('ok', t('Password changed')); await refresh(); setCur(''); setNext(''); setNext2(''); }
     catch (err: any) { setE1(err.message); } finally { setB1(false); }
   }
   async function savePin(ev: FormEvent) {

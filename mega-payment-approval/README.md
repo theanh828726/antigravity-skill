@@ -1,81 +1,67 @@
 # MEGA Payment Approval
 
-Hệ thống đề nghị & duyệt thanh toán nhiều cấp, đa công ty (chi nhánh), có mã PIN xác nhận duyệt.
+Hệ thống **đề nghị & duyệt thanh toán nhiều cấp**, đa công ty (chi nhánh), song ngữ **EN / VI** (mặc định tiếng Anh), có mã PIN xác nhận duyệt, kiểm soát ngân sách, dashboard điều hành và báo cáo.
 
 ## Trạng thái
 
-| Phase | Nội dung | Trạng thái |
+| Phase | Nội dung | |
 |---|---|---|
-| 1 | Nền tảng: đăng nhập + PIN, đa công ty, phân quyền, danh mục, biểu mẫu động, tạo/sửa/gửi phiếu, đính kèm, lịch sử xử lý | ✅ Hoàn thành |
-| 2 | Workflow duyệt theo chức danh (tối đa 3 cấp), hộp duyệt + duyệt hàng loạt (PIN), email song ngữ, ủy quyền, hàng chờ kế toán, song ngữ EN/VI | ✅ Hoàn thành |
-| 3 | Budget (chặn / không chặn), dashboard CEO/FD, thời gian xử lý, báo cáo + xuất Excel/CSV/PDF | ✅ Hoàn thành |
-| 4 | Dữ liệu demo lớn, tối ưu, hướng dẫn deploy, UAT | ⏳ |
+| 1 | Nền tảng: đăng nhập + PIN, đa công ty, phân quyền, danh mục, biểu mẫu động, tạo/sửa/gửi phiếu, đính kèm, lịch sử xử lý | ✅ |
+| 2 | Luồng duyệt theo chức danh (≤ 3 cấp), duyệt hàng loạt bằng PIN, ủy quyền, hàng chờ kế toán, email song ngữ, song ngữ toàn hệ thống | ✅ |
+| 3 | Ngân sách (chặn / cảnh báo), dashboard CEO/FD, thời gian xử lý, báo cáo + xuất Excel/CSV, phiếu chi PDF | ✅ |
+| 4 | Bàn giao: Docker + HTTPS, sao lưu/khôi phục, gia cố bảo mật, nhập người dùng CSV, tối ưu hiệu năng, tài liệu, UAT, kiểm thử tự động | ✅ |
 
-## Budget, Dashboard, Báo cáo (Phase 3)
+## Tài liệu
 
-- **Budget**: lập theo công ty × phòng ban × hạng mục × **tháng** (menu *Budgets*). Mỗi dòng có công tắc **Chặn** (không gửi được phiếu làm vượt) hoặc **Chỉ cảnh báo** (gửi được, người duyệt thấy cờ *Over budget*). Chỉ Admin / Giám đốc Tài chính / CEO được sửa. Tháng tính theo ngày gửi phiếu; "đã dùng" = đã duyệt + đã chi + đang chờ duyệt.
-- **Lập phiếu**: panel *Budget check* hiện ngân sách còn lại theo thời gian thực; nút Gửi bị khoá khi bị chặn.
-- **Dashboard** (`/dashboard`, CEO / FD / Admin; Giám đốc chi nhánh chỉ thấy chi nhánh mình): chi tiêu theo tháng so với budget, theo phòng ban và hạng mục, trạng thái phiếu, **thời gian xử lý theo từng cấp** và từ lúc gửi đến khi duyệt / chi, người duyệt chậm nhất, phiếu chờ lâu nhất, khoản vượt ngân sách lớn nhất, so sánh chi nhánh. Mỗi biểu đồ có nút xem dạng bảng.
-- **Báo cáo** (`/reports`): lọc chi nhánh (hoặc tất cả) × phòng ban (hoặc tất cả) × kỳ; xuất **Excel** (báo cáo đầy đủ / ngân sách và thực chi có công thức / danh sách phiếu) và **CSV**; in / lưu PDF từ trình duyệt. Phiếu chi **PDF** từng phiếu: nút *Voucher PDF* ở trang chi tiết.
-
-## Song ngữ (EN mặc định / VI)
-
-- Giao diện: `apps/web/src/lib/i18n.tsx` + từ điển `lib/vi.ts` (khoá là câu tiếng Anh `t('…')`; thiếu bản dịch sẽ rơi về tiếng Anh, chế độ dev cảnh báo `[i18n-missing]`).
-- Danh mục (công ty, phòng ban, chức danh, hạng mục, biểu mẫu + trường) có cột `name`/`name_vi`.
-- Thông báo lỗi API: gốc tiếng Anh, dịch theo header `X-Lang` (`apps/api/src/i18n.ts`).
-- Email: mỗi người nhận nhận theo ngôn ngữ hồ sơ (`users.lang`); mẫu EN/VI chỉnh được trong Cấu hình → Email templates.
-
-## Email
-
-Đặt `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `WEB_URL` trong `apps/api/.env`. Chưa đặt `SMTP_HOST` thì email chỉ được ghi vào Cấu hình → Email log (trạng thái `logged`).
-
-## Luồng duyệt (đã chốt)
-
-| Chức danh người đề nghị | Chuỗi duyệt |
+| | |
 |---|---|
-| Staff / Specialist | Department head → Branch director → Chief accountant |
-| Department head | Branch director → Chief accountant |
-| Branch director | Finance director → CEO |
-| Finance director | CEO |
-
-Admin sửa được trong Cấu hình → Approval chains. Người duyệt được xác định theo vai trò công ty; Trưởng phòng là người có vai trò `approver` cùng phòng ban và chức danh cao hơn người đề nghị. Ủy quyền có thời hạn, mọi thao tác ghi rõ "duyệt thay".
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Triển khai (Docker Compose, HTTPS, SMTP, sao lưu, nâng cấp, giám sát) |
+| [docs/ADMIN-GUIDE.md](docs/ADMIN-GUIDE.md) | Cấu hình ban đầu cho Admin, vai trò, nhập người dùng CSV, ngân sách |
+| [docs/UAT.md](docs/UAT.md) | Kịch bản nghiệm thu theo vai trò + biên bản |
+| [docs/SECURITY.md](docs/SECURITY.md) | Các lớp bảo mật, danh sách kiểm tra trước go-live, hạn chế đã biết |
+| [tests/README.md](tests/README.md) | Kiểm thử tự động |
 
 ## Công nghệ
 
-- **API**: Node.js 22, Fastify, TypeScript, PostgreSQL (`pg`, migration SQL thuần), JWT cookie httpOnly, scrypt cho mật khẩu và PIN
-- **Web**: React 19, TypeScript, Vite, Tailwind CSS v4, React Router
+- **API**: Node.js 22, Fastify, TypeScript, PostgreSQL 16 (`pg`, migration SQL thuần), JWT cookie httpOnly, scrypt, helmet, rate-limit, ExcelJS, PDFKit, nodemailer
+- **Web**: React 19, TypeScript, Vite, Tailwind CSS v4, Recharts, React Router
+- **Đóng gói**: Dockerfile nhiều giai đoạn, Docker Compose (app + PostgreSQL + Caddy HTTPS tuỳ chọn)
 
-## Chạy local
+## Chạy để phát triển / dùng thử
 
 ```bash
 # 1. PostgreSQL: tạo user + database
 #    CREATE USER mega WITH PASSWORD 'mega_dev' CREATEDB;  CREATE DATABASE mega_payment OWNER mega;
-
-# 2. Cài thư viện
 npm install
-
-# 3. Cấu hình
-cp apps/api/.env.example apps/api/.env      # chỉnh DATABASE_URL, JWT_SECRET
-
-# 4. Tạo bảng + nạp dữ liệu demo
+cp apps/api/.env.example apps/api/.env
 npm run migrate
-npm run seed                                # thêm  -- --reset  để xoá & nạp lại (CHỈ khi dev)
-
-# 5. Chạy (2 terminal)
-npm run dev:api     # http://localhost:4000
-npm run dev:web     # http://localhost:5173
+npm run seed                 # dữ liệu demo (thêm  -- --reset  để xoá và nạp lại. CHỈ môi trường thử)
+npm run dev:api              # http://localhost:4000
+npm run dev:web              # http://localhost:5173
 ```
 
-Tài khoản demo (mật khẩu `Mega@2026`, PIN `123456`):
-`admin@mega.vn`, `ceo@mega.vn`, `fd@mega.vn`, `nv.kd1.hcm@mega.vn` (người đề nghị), `tp.kd.hcm@mega.vn` (trưởng phòng), `gd.hcm@mega.vn` (giám đốc chi nhánh), `ktt.hcm@mega.vn` (kế toán trưởng, giao diện VI), `kt1.hcm@mega.vn` (kế toán).
-Chi nhánh: `hcm`, `hn`, `dn`, `ct`, `hp`.
+Tài khoản demo (mật khẩu `Mega@2026`, PIN `123456`): `admin@mega.vn`, `ceo@mega.vn`, `fd@mega.vn`, `gd.hcm@mega.vn`, `tp.kd.hcm@mega.vn`, `ktt.hcm@mega.vn`, `kt1.hcm@mega.vn`, `nv.kd1.hcm@mega.vn` (chi nhánh `hcm`, `hn`, `dn`, `ct`, `hp`).
 
-> Đổi toàn bộ mật khẩu/PIN demo và `JWT_SECRET` trước khi dùng thật.
+> **Triển khai thật** thì không dùng `seed`/tài khoản demo: xem [docs/DEPLOY.md](docs/DEPLOY.md) (`bootstrap` tạo Admin + danh mục chuẩn).
+
+## Cấu trúc
+
+```
+apps/api      Fastify API  (src/, migrations/, assets/fonts, dist/ sau khi build)
+apps/web      React app    (src/pages, src/components, src/lib/i18n + vi.ts)
+docs/         Tài liệu bàn giao
+tests/        Kiểm thử API + giao diện
+scripts/      backup.sh, restore.sh
+deploy/       Caddyfile (HTTPS)
+Dockerfile · docker-compose.yml · .env.production.example
+```
 
 ## Quy tắc nghiệp vụ đã chốt
 
-- Người đề nghị có thể **chọn kế toán viên** hoặc để trống (kế toán chi nhánh tự phân công).
-- Phiếu **bị trả lại hoặc bị từ chối** vẫn được **chỉnh sửa và gửi lại** (tăng "lần gửi"); mọi bước được lưu trong `request_events` để theo dõi workflow.
-- Phiếu đang chờ duyệt / đã duyệt không sửa được.
-- Mã phiếu: `<MÃ CÔNG TY>-<NĂM>-<SỐ THỨ TỰ>`, sinh khi gửi lần đầu.
-- PIN 6 số: sai 5 lần khoá 15 phút; Admin đặt lại được.
+- **Luồng duyệt theo chức danh người đề nghị** (Admin sửa được): Staff/Specialist → Trưởng phòng → GĐ chi nhánh → Kế toán trưởng; Trưởng phòng → GĐ chi nhánh → KTT; GĐ chi nhánh → GĐ Tài chính → CEO.
+- Người đề nghị **chọn kế toán viên** hoặc để trống (kế toán chi nhánh tự phân công).
+- Phiếu **bị trả lại hoặc bị từ chối** vẫn **sửa và gửi lại** được (tăng "lần gửi"); mọi bước được lưu trong `request_events`.
+- Phiếu đang chờ duyệt / đã duyệt không sửa được. Mã phiếu: `<CÔNG TY>-<NĂM>-<SỐ>`.
+- **PIN 6 số** cho Duyệt / Trả lại / Từ chối (một lần cho cả lô); sai 5 lần khoá 15 phút.
+- **Ngân sách** theo tháng × phòng ban × hạng mục; mỗi dòng *Chặn* hoặc *Chỉ cảnh báo*. Tháng tính theo giờ Việt Nam (`APP_TIMEZONE`).
+- Song ngữ: giao diện, danh mục (`name`/`name_vi`), lỗi API (header `X-Lang`), email (theo ngôn ngữ người nhận), Excel/PDF.

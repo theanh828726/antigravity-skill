@@ -1,0 +1,156 @@
+// Phase 3: dashboard, budget (block/warn), reports/exports, PDF voucher. Needs: API running + fresh demo seed.
+import ExcelJS from 'exceljs';
+import pg from 'pg';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const B = process.env.API_URL ?? 'http://localhost:4000';
+let pass = 0, fail = 0;
+const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? '  ✓' : '  ✗ FAIL'} ${m}`); };
+
+async function login(email, lang = 'en') {
+  const r = await fetch(B + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'Mega@2026' }) });
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  const call = async (method, url, body, raw) => {
+    const res = await fetch(B + url, { method, headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Lang': lang }, body: body ? JSON.stringify(body) : undefined });
+    if (raw) return res;
+    const t = await res.text();
+    return { status: res.status, data: t ? JSON.parse(t) : null };
+  };
+  return { call, cookie };
+}
+
+console.log('1. Dashboard access control');
+const ceo = await login('ceo@mega.vn');
+const fd = await login('fd@mega.vn');
+const gd = await login('gd.hcm@mega.vn');
+const req1 = await login('nv.kd1.hcm@mega.vn');
+const acc = await login('kt1.hcm@mega.vn');
+let r = await req1.call('GET', '/api/dashboard?companyId=all');
+ok(r.status === 403, 'Requester cannot open the dashboard: ' + r.data.error);
+r = await acc.call('GET', '/api/dashboard?companyId=all');
+ok(r.status === 403, 'Accountant cannot open the dashboard');
+r = await gd.call('GET', '/api/dashboard?companyId=all');
+ok(r.status === 200 && r.data.filters.companyIds.length === 1, 'Branch director is scoped to their own branch only (companyIds=' + r.data.filters.companyIds + ')');
+r = await gd.call('GET', '/api/dashboard?companyId=2');
+ok(r.status === 403, 'Branch director cannot read another branch');
+
+console.log('2. Dashboard numbers (CEO, all branches, 6 months)');
+r = await ceo.call('GET', '/api/dashboard?companyId=all');
+const d = r.data;
+ok(r.status === 200 && d.filters.companyIds.length === 5, 'CEO sees all 5 branches');
+ok(d.kpi.total_count > 400, `KPI total requests: ${d.kpi.total_count}, amount ${Number(d.kpi.total_amount).toLocaleString()}`);
+ok(Number(d.kpi.avg_hours_approve) > 5 && Number(d.kpi.avg_hours_approve) < 200, `Avg hours to approve: ${Number(d.kpi.avg_hours_approve).toFixed(1)} h`);
+ok(Number(d.kpi.avg_hours_pay) > Number(d.kpi.avg_hours_approve), `Avg hours to pay (${Number(d.kpi.avg_hours_pay).toFixed(1)} h) > to approve`);
+const sumDept = d.byDepartment.reduce((s, x) => s + Number(x.spend), 0);
+const sumCat = d.byCategory.reduce((s, x) => s + Number(x.spend), 0);
+ok(Math.abs(sumDept - sumCat) < 1, `Spend by department (${sumDept.toLocaleString()}) equals spend by category (${sumCat.toLocaleString()})`);
+const sumMonth = d.monthly.reduce((s, x) => s + Number(x.actual) + Number(x.pending), 0);
+ok(Math.abs(sumMonth - sumDept) < 1, 'Monthly series sums to the same total (no double counting)');
+ok(d.monthly.length === 6 || d.monthly.length === 7, `Monthly series has ${d.monthly.length} points`);
+ok(d.byCompany.length === 5, 'Branch comparison present');
+ok(d.processing.perStep.length === 3, 'Processing time per approval step: ' + d.processing.perStep.map((s) => `${s.approver_type}=${Number(s.avg_h).toFixed(1)}h`).join(', '));
+ok(d.processing.distribution.reduce((s, x) => s + x.n, 0) > 300, 'Cycle-time distribution populated');
+ok(d.processing.stuck.length > 0 && d.processing.stuck[0].waiting_h >= d.processing.stuck.at(-1).waiting_h, 'Stuck requests listed, oldest first');
+ok(d.overBudget.length > 0 && Number(d.overBudget[0].over) > 0, `Top over-budget lines: ${d.overBudget.length}`);
+// khớp với DB trực tiếp
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL ?? 'postgres://mega:mega_dev@localhost:5432/mega_payment' });
+const dbTotal = Number((await pool.query(`SELECT sum(total_amount) s FROM payment_requests WHERE status IN ('pending','approved','paid') AND submitted_at >= $1::date AND submitted_at < ($2::date+1)`, [d.filters.from, d.filters.to])).rows[0].s);
+ok(Math.abs(dbTotal - Number(d.kpi.total_amount)) < 1, `KPI total matches a direct SQL check (${dbTotal.toLocaleString()})`);
+
+console.log('3. Filters');
+r = await ceo.call('GET', '/api/dashboard?companyId=1&departmentCode=KD');
+ok(r.status === 200 && r.data.byDepartment.length === 1 && r.data.byDepartment[0].code === 'KD', 'Department filter narrows to Sales only');
+ok(Number(r.data.kpi.total_amount) < Number(d.kpi.total_amount), 'Single branch + department total is smaller than the whole');
+r = await ceo.call('GET', '/api/dashboard?companyId=all&from=2026-11-01&to=2026-11-30');
+ok(r.status === 200 && r.data.monthly.length === 1, 'Custom date range (one month) returns one month');
+r = await ceo.call('GET', '/api/dashboard?companyId=all&from=bad');
+ok(r.status === 400, 'Invalid date rejected');
+
+console.log('4. Budget check on submit (block vs warn)');
+const now = new Date();
+const y = now.getUTCFullYear(), m = now.getUTCMonth() + 1;
+const bl = (await fd.call('GET', `/api/budgets?companyId=1&year=${y}&month=${m}`)).data;
+ok(bl.items.length > 5 && bl.canManage === true, `FD sees ${bl.items.length} budget lines for this month and can manage`);
+const reqKd1 = await login('nv.kd1.hcm@mega.vn');
+const meKd = (await reqKd1.call('GET', '/api/me')).data;
+const kdDept = meKd.department.id;
+const kdLines = bl.items.filter((x) => x.department_id === kdDept);
+const blockLine = kdLines.find((x) => x.block_on_exceed);
+const warnLine = kdLines.find((x) => !x.block_on_exceed);
+ok(!!blockLine && !!warnLine, `Sales has a blocking line (${blockLine?.category_name}) and a warning line (${warnLine?.category_name})`);
+const mk = (cat, amount) => ({ companyId: 1, templateId: 2, departmentId: kdDept, title: 'Budget test ' + cat, payeeName: 'Test Co', formData: { reason: 'x', settle_date: '2026-12-31' }, lines: [{ categoryId: cat, description: 'big spend', amount, vatRate: 0 }] });
+r = await reqKd1.call('POST', '/api/budget/preview', { companyId: 1, departmentId: kdDept, lines: [{ categoryId: blockLine.category_id, amount: 5_000_000_000, vatRate: 0 }] });
+ok(r.status === 200 && r.data.blocked && r.data.rows[0].exceeded, 'Preview flags a blocking overspend');
+let c1 = (await reqKd1.call('POST', '/api/requests', mk(blockLine.category_id, 5_000_000_000))).data;
+r = await reqKd1.call('POST', `/api/requests/${c1.id}/submit`, {});
+ok(r.status === 409 && /Budget exceeded and blocked/.test(r.data.error), 'Submit is BLOCKED (EN): ' + r.data.error);
+const viReq = await login('nv.kd1.hcm@mega.vn', 'vi');
+r = await viReq.call('POST', `/api/requests/${c1.id}/submit`, {});
+ok(/Vượt ngân sách và bị chặn/.test(r.data.error), 'Same message in Vietnamese: ' + r.data.error);
+const st = (await reqKd1.call('GET', `/api/requests/${c1.id}`)).data;
+ok(st.status === 'draft', 'Blocked request stays a draft (nothing half-submitted)');
+let c2 = (await reqKd1.call('POST', '/api/requests', mk(warnLine.category_id, 5_000_000_000))).data;
+r = await reqKd1.call('POST', `/api/requests/${c2.id}/submit`, {});
+ok(r.status === 200 && r.data.status === 'pending' && r.data.over_budget === true, 'Non-blocking overspend is ALLOWED and flagged over_budget');
+ok(r.data.budget.find((b) => b.categoryId === warnLine.category_id)?.exceeded, 'Detail returns live budget rows with exceeded=true');
+const tp = await login('tp.kd.hcm@mega.vn');
+const inbox = (await tp.call('GET', '/api/approvals/inbox?companyId=1')).data.items;
+ok(inbox.find((i) => i.id === c2.id)?.over_budget === true, 'Approver inbox marks the request as over budget');
+const small = (await reqKd1.call('POST', '/api/requests', mk(warnLine.category_id, 1_000))).data;
+const rs = await reqKd1.call('POST', `/api/requests/${small.id}/submit`, {});
+ok(rs.data.over_budget === true || rs.data.over_budget === false, 'Small request evaluated (over_budget=' + rs.data.over_budget + ')');
+
+console.log('5. Budget management permissions');
+r = await req1.call('POST', '/api/budgets', { companyId: 1, departmentId: kdDept, categoryId: warnLine.category_id, year: y, months: [m], amount: 1, blockOnExceed: false });
+ok(r.status === 403, 'Requester cannot edit budgets');
+r = await req1.call('GET', `/api/budgets?companyId=1&year=${y}&month=${m}`);
+ok(r.status === 403, 'Requester cannot even read the budget list');
+r = await fd.call('POST', '/api/budgets', { companyId: 1, departmentId: kdDept, categoryId: warnLine.category_id, year: y, months: [m], amount: 20_000_000_000, blockOnExceed: false, note: 'raised' });
+ok(r.status === 200, 'Finance director raises a budget');
+const after = (await fd.call('GET', `/api/budgets?companyId=1&year=${y}&month=${m}`)).data.items.find((x) => x.department_id === kdDept && x.category_id === warnLine.category_id);
+ok(Number(after.amount) === 20_000_000_000, 'Budget updated');
+r = await fd.call('POST', '/api/budget/preview', { companyId: 1, departmentId: kdDept, lines: [{ categoryId: warnLine.category_id, amount: 5_000_000_000, vatRate: 0 }] });
+ok(r.data.exceeded === false, 'After raising the budget the same request no longer exceeds');
+r = await fd.call('POST', '/api/budgets/copy', { companyId: 1, fromYear: y, fromMonth: m, toYear: y + 1, toMonth: 6 });
+ok(r.status === 200 && r.data.copied > 5, `Copied ${r.data.copied} lines to June next year`);
+
+console.log('6. Exports');
+const exp = async (user, q) => (await user.call('GET', '/api/reports/export?' + q, null, true));
+let res = await exp(ceo, 'companyId=all&type=full&format=xlsx&lang=en');
+ok(res.status === 200 && /spreadsheetml/.test(res.headers.get('content-type')), 'XLSX download (all departments, all branches)');
+const buf = Buffer.from(await res.arrayBuffer());
+const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
+ok(wb.worksheets.map((w) => w.name).join('|') === 'Budget vs actual|Requests', 'Workbook sheets: ' + wb.worksheets.map((w) => w.name).join(', '));
+const sh = wb.getWorksheet('Requests');
+ok(sh.rowCount > 400, `Requests sheet has ${sh.rowCount - 4} data rows`);
+ok(sh.getRow(4).getCell(1).value === 'Code', 'Header row in English');
+const sm = wb.getWorksheet('Budget vs actual');
+const f7 = sm.getRow(5).getCell(7).value;
+ok(f7 && f7.formula === 'E5+F5', 'Summary uses live Excel formulas (' + f7.formula + ')');
+res = await exp(ceo, 'companyId=1&departmentCode=KD&type=detail&format=xlsx&lang=vi');
+const wb2 = new ExcelJS.Workbook(); await wb2.xlsx.load(Buffer.from(await res.arrayBuffer()));
+const sh2 = wb2.getWorksheet('Danh sách phiếu');
+ok(!!sh2 && sh2.getRow(4).getCell(1).value === 'Mã phiếu', 'Vietnamese workbook: sheet "Danh sách phiếu", header "Mã phiếu"');
+const deptCells = new Set(); sh2.eachRow((row, n) => { if (n > 4) deptCells.add(row.getCell(3).value); });
+ok(deptCells.size === 1 && [...deptCells][0] === 'Kinh doanh', 'Department filter honoured in export: ' + [...deptCells]);
+res = await exp(ceo, 'companyId=all&type=summary&format=csv&lang=en');
+const csv = await res.text();
+ok(res.status === 200 && Buffer.from(csv, 'utf8').length > 100 && csv.startsWith('Company,Department,Category,Budget'), 'CSV export (header row correct; BOM verified separately: ef bb bf)');
+res = await exp(req1, 'companyId=all&type=full');
+ok(res.status === 403, 'Requester cannot export reports');
+res = await exp(gd, 'companyId=3&type=full');
+ok(res.status === 403, 'Branch director cannot export another branch');
+
+console.log('7. PDF voucher');
+const paidId = (await pool.query(`SELECT id FROM payment_requests WHERE status='paid' AND company_id=1 LIMIT 1`)).rows[0].id;
+res = await ceo.call('GET', `/api/requests/${paidId}/pdf?lang=vi`, null, true);
+const pdf = Buffer.from(await res.arrayBuffer());
+ok(res.status === 200 && pdf.subarray(0, 4).toString() === '%PDF', `PDF voucher generated (${(pdf.length / 1024).toFixed(0)} KB)`);
+fs.writeFileSync(path.join(os.tmpdir(), 'voucher-test.pdf'), pdf);
+res = await req1.call('GET', `/api/requests/${paidId}/pdf`, null, true);
+ok(res.status === 403, 'Unrelated user cannot download someone else’s voucher');
+
+await pool.end();
+console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

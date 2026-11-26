@@ -6,15 +6,22 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
-    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "start:prod": "node dist/server.js",
     "migrate": "tsx src/migrate.ts",
-    "seed": "tsx src/seed.ts"
+    "migrate:prod": "node dist/migrate.js",
+    "seed": "tsx src/seed.ts",
+    "bootstrap": "tsx src/bootstrap.ts",
+    "bootstrap:prod": "node dist/bootstrap.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.0",
     "@fastify/jwt": "^10.2.9",
     "@fastify/multipart": "^10.1.9",
+    "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "dotenv": "^18.0.10",
     "exceljs": "^4.4.0",

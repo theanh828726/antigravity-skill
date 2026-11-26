@@ -6,6 +6,7 @@ import { requireAuth } from './auth.js';
 import { canViewReq, loadFull } from './requests.js';
 import { HttpError, TYPE_LABEL } from './workflow.js';
 import { langOf } from './i18n.js';
+import { TZ } from './tz.js';
 
 const FONTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'fonts');
 const TEAL = '#0b7f8f';
@@ -31,7 +32,7 @@ const T = {
 };
 
 const money = (n: number, lang: string) => `${new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en-US').format(Math.round(n))} ₫`;
-const dt = (s: any, lang: string) => (s ? new Date(s).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }) : '—');
+const dt = (s: any, lang: string) => (s ? new Date(s).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: TZ }) : '—');
 const clean = (n?: string | null) => (n ?? '').replace(/\s*\(.*\)/, '');
 
 export async function voucherRoutes(app: FastifyInstance) {

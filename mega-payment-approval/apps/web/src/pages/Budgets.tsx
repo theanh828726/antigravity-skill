@@ -15,8 +15,8 @@ export default function Budgets() {
   const loc = useLoc();
   const toast = useToast();
   const now = new Date();
-  const [year, setYear] = useState(now.getUTCFullYear());
-  const [month, setMonth] = useState(now.getUTCMonth() + 1);
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth() + 1);
   const list = useFetch<{ items: Row[]; canManage: boolean }>(companyId ? `/api/budgets?companyId=${companyId}&year=${year}&month=${month}` : null);
   const meta = useFetch<{ departments: Row[]; categories: Row[] }>(companyId ? `/api/meta?companyId=${companyId}` : null);
 
@@ -89,7 +89,7 @@ export default function Budgets() {
           {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{monthName(i + 1)}</option>)}
         </select>
         <select aria-label={t('Year')} value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-9 rounded-lg bg-white px-3 text-sm font-medium ring-1 ring-slate-200">
-          {[now.getUTCFullYear() - 1, now.getUTCFullYear(), now.getUTCFullYear() + 1].map((y) => <option key={y} value={y}>{y}</option>)}
+          {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
         {!canManage && <span className="text-xs text-slate-500">{t('View only. Budgets are managed by the Finance director or CEO.')}</span>}
       </div>

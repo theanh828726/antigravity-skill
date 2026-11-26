@@ -4,6 +4,7 @@ import { one, pool, query, tx } from './db.js';
 import { canSeeCompany, isCompanyViewer, requireAuth, rolesIn, type AuthUser } from './auth.js';
 import { budgetStatus } from './budget.js';
 import { HttpError } from './workflow.js';
+import { localMonthSql } from './tz.js';
 
 export const canManageBudget = (u: AuthUser, companyId: number) =>
   u.isAdmin || rolesIn(u, companyId).some((r) => r === 'finance_director' || r === 'ceo');
@@ -25,7 +26,7 @@ export async function budgetRoutes(app: FastifyInstance) {
                   sum(round(l.amount*(1+l.vat_rate/100))) FILTER (WHERE pr.status='pending') AS pending
              FROM request_lines l JOIN payment_requests pr ON pr.id=l.request_id
             WHERE l.category_id=b.category_id AND pr.company_id=b.company_id AND pr.department_id=b.department_id
-              AND pr.status IN ('pending','approved','paid') AND date_trunc('month', pr.submitted_at)=make_date(b.year,b.month,1)
+              AND pr.status IN ('pending','approved','paid') AND ${localMonthSql('pr.submitted_at')}=make_date(b.year,b.month,1)
          ) u ON TRUE
         WHERE b.company_id=$1 AND b.year=$2 AND b.month=$3
         ORDER BY d.name, ec.name`, [q.companyId, q.year, q.month]);

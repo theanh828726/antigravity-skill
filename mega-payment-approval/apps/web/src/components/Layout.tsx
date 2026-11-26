@@ -152,6 +152,12 @@ export default function Layout() {
           </div>
         </header>
 
+        {me?.mustChangePw && (
+          <button onClick={() => nav('/profile')} className="flex items-center justify-center gap-2 bg-red-50 px-4 py-2 text-sm text-red-900 hover:bg-red-100">
+            <ShieldAlert className="size-4" />
+            {t('Please change your temporary password.')} <span className="font-semibold underline">{t('Change now')}</span>
+          </button>
+        )}
         {me && !me.hasPin && (
           <button onClick={() => nav('/profile')} className="flex items-center justify-center gap-2 bg-amber-50 px-4 py-2 text-sm text-amber-900 hover:bg-amber-100">
             <ShieldAlert className="size-4" />

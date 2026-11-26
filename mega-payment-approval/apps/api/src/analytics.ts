@@ -5,6 +5,7 @@ import { pool, query } from './db.js';
 import { requireAuth, type AuthUser } from './auth.js';
 import { HttpError } from './workflow.js';
 import { langOf, type Lang } from './i18n.js';
+import { localDate, localDayStartSql, localMonthSql, localMonthStart } from './tz.js';
 
 /** Các công ty người dùng được xem báo cáo/dashboard: Admin, CEO, Giám đốc Tài chính (toàn bộ vai trò đó), Giám đốc chi nhánh (chi nhánh mình). */
 export function reportableCompanies(u: AuthUser): number[] {
@@ -32,27 +33,30 @@ export function parseFilters(user: AuthUser, raw: unknown): Filters {
     if (!allowed.includes(id)) throw new HttpError(403, 'Not authorised to view this report');
     ids = [id];
   }
-  const now = new Date();
-  const to = f.data.to ?? now.toISOString().slice(0, 10);
-  const defFrom = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1)).toISOString().slice(0, 10);
+  const to = f.data.to ?? localDate();
+  const defFrom = localMonthStart(5);
   return { companyIds: ids, from: f.data.from ?? defFrom, to, dept: f.data.departmentCode || null, multi: ids.length > 1 };
 }
 
 const SPEND = `('pending','approved','paid')`;
 /** WHERE cho bảng payment_requests (alias pr) */
-const reqWhere = (alias = 'pr') => `${alias}.company_id = ANY($1) AND ${alias}.submitted_at >= $2::date AND ${alias}.submitted_at < ($3::date + 1)
+const reqWhere = (alias = 'pr') => `${alias}.company_id = ANY($1) AND ${alias}.submitted_at >= ${localDayStartSql('$2::date')} AND ${alias}.submitted_at < ${localDayStartSql('$3::date + 1')}
   AND ($4::text IS NULL OR ${alias}.department_id IN (SELECT id FROM departments WHERE code=$4))`;
 const args = (f: Filters) => [f.companyIds, f.from, f.to, f.dept];
 
 /** CTE: dòng chi tiêu + ngân sách theo (công ty, phòng ban[code], hạng mục, tháng) */
 const LINES_CTE = `
-  ln AS (
-    SELECT pr.company_id, dd.code AS dept_code, l.category_id, date_trunc('month', pr.submitted_at)::date AS m, pr.status,
+  ln_raw AS MATERIALIZED (
+    SELECT pr.company_id, dd.code AS dept_code, l.category_id, ${localMonthSql('pr.submitted_at')} AS m, pr.status,
            round(l.amount * (1 + l.vat_rate/100)) AS total
       FROM request_lines l JOIN payment_requests pr ON pr.id=l.request_id JOIN departments dd ON dd.id=pr.department_id
      WHERE pr.status IN ${SPEND} AND ${reqWhere()}
   ),
-  bg AS (
+  -- pre-aggregated once: the queries below join against this small set instead of re-scanning every line
+  ln AS MATERIALIZED (
+    SELECT company_id, dept_code, category_id, m, status, sum(total) AS total FROM ln_raw GROUP BY company_id, dept_code, category_id, m, status
+  ),
+  bg AS MATERIALIZED (
     SELECT b.company_id, dd.code AS dept_code, b.category_id, make_date(b.year,b.month,1) AS m, b.amount
       FROM budgets b JOIN departments dd ON dd.id=b.department_id
      WHERE b.company_id = ANY($1) AND make_date(b.year,b.month,1) BETWEEN date_trunc('month',$2::date)::date AND $3::date
@@ -154,7 +158,7 @@ export async function loadDashboard(f: Filters) {
   const byCompany = f.multi ? await query<any>(
     `SELECT c.id, c.code, c.name, c.name_vi, COALESCE(sum(pr.total_amount),0) AS spend, count(pr.id)::int AS n
        FROM companies c LEFT JOIN payment_requests pr ON pr.company_id=c.id AND pr.status IN ${SPEND}
-            AND pr.submitted_at >= $2::date AND pr.submitted_at < ($3::date + 1)
+            AND pr.submitted_at >= ${localDayStartSql('$2::date')} AND pr.submitted_at < ${localDayStartSql('$3::date + 1')}
             AND ($4::text IS NULL OR pr.department_id IN (SELECT id FROM departments WHERE code=$4))
       WHERE c.id = ANY($1) GROUP BY c.id ORDER BY spend DESC`, a) : [];
 

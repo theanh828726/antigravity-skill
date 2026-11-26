@@ -2,12 +2,18 @@
   "name": "mega-payment-approval",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev:api": "npm run dev -w apps/api",
     "dev:web": "npm run dev -w apps/web",
-    "migrate": "npm run migrate -w apps/api",
-    "seed": "npm run seed -w apps/api",
-    "build": "npm run build -w apps/api && npm run build -w apps/web"
+    "migrate": "npm run migrate -w apps/api --",
+    "seed": "npm run seed -w apps/api --",
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "test": "node tests/run-all.mjs",
+    "test:e2e": "node tests/e2e-smoke.cjs",
+    "bootstrap": "npm run bootstrap -w apps/api --",
+    "typecheck": "npm run typecheck -w apps/api && npx tsc -p apps/web/tsconfig.app.json --noEmit"
   }
 }

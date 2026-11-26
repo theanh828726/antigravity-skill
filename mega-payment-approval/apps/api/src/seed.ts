@@ -7,6 +7,7 @@ import { pool, query } from './db.js';
 import { hashSecret } from './security.js';
 import { ensureEmailTemplates } from './mailer.js';
 import { decide, startWorkflow, type ApproverType } from './workflow.js';
+import { localMonthSql, localYearMonth } from './tz.js';
 
 const RESET = process.argv.includes('--reset');
 const DEMO_PASSWORD = 'Mega@2026';
@@ -331,7 +332,7 @@ async function main() {
 
   // ===== Ngân sách: theo tháng thực tế ± biên độ; một số dòng bật "chặn khi vượt" =====
   const used = await query<any>(
-    `SELECT pr.company_id, pr.department_id, l.category_id, date_trunc('month', pr.submitted_at)::date AS m, sum(round(l.amount*(1+l.vat_rate/100))) AS used
+    `SELECT pr.company_id, pr.department_id, l.category_id, ${localMonthSql('pr.submitted_at')} AS m, sum(round(l.amount*(1+l.vat_rate/100))) AS used
        FROM request_lines l JOIN payment_requests pr ON pr.id=l.request_id
       WHERE pr.status IN ('pending','approved','paid') AND pr.submitted_at IS NOT NULL GROUP BY 1,2,3,4`);
   const groups = new Map<string, { co: number; d: number; ca: number; byM: Map<string, number> }>();
@@ -341,8 +342,8 @@ async function main() {
     groups.get(k)!.byM.set(new Date(u.m).toISOString().slice(0, 7), Number(u.used));
   }
   const months: string[] = [];
-  const cur = new Date(); cur.setUTCDate(1);
-  for (let k = -6; k <= 2; k++) months.push(new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + k, 1)).toISOString().slice(0, 7));
+  const ym = localYearMonth();
+  for (let k = -6; k <= 2; k++) months.push(new Date(Date.UTC(ym.year, ym.month - 1 + k, 1)).toISOString().slice(0, 7));
   let nb = 0;
   for (const g of groups.values()) {
     const vals = [...g.byM.values()];
@@ -359,10 +360,10 @@ async function main() {
   await query(
     `UPDATE payment_requests pr SET over_budget = TRUE WHERE pr.status IN ('pending','approved','paid') AND EXISTS (
        SELECT 1 FROM request_lines l JOIN budgets b ON b.company_id=pr.company_id AND b.department_id=pr.department_id AND b.category_id=l.category_id
-          AND b.year=extract(year FROM pr.submitted_at) AND b.month=extract(month FROM pr.submitted_at)
+          AND make_date(b.year,b.month,1)=${localMonthSql('pr.submitted_at')}
         WHERE l.request_id=pr.id AND (SELECT sum(round(l2.amount*(1+l2.vat_rate/100))) FROM request_lines l2 JOIN payment_requests p2 ON p2.id=l2.request_id
               WHERE p2.company_id=pr.company_id AND p2.department_id=pr.department_id AND l2.category_id=l.category_id
-                AND p2.status IN ('pending','approved','paid') AND date_trunc('month',p2.submitted_at)=date_trunc('month',pr.submitted_at)) > b.amount)`);
+                AND p2.status IN ('pending','approved','paid') AND ${localMonthSql('p2.submitted_at')}=${localMonthSql('pr.submitted_at')}) > b.amount)`);
   console.log(`Demo data: 620 requests, ${nb} budget lines.`);
 
   console.log(`Seed done: ${COMPANIES.length} branches, ${(await query('SELECT count(*)::int AS n FROM users'))[0].n} users, ${seq + 1} sample requests.`);

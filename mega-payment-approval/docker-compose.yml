@@ -1,0 +1,67 @@
+# MEGA Payment Approval - production stack
+#   cp .env.production.example .env   (then edit)
+#   docker compose up -d --build                 # app + database (http://127.0.0.1:4000)
+#   docker compose --profile https up -d         # + Caddy reverse proxy with automatic HTTPS
+name: mega-payment
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mega
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: mega_payment
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mega -d mega_payment"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # not published to the host on purpose: only the app container can reach it
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://mega:${POSTGRES_PASSWORD}@db:5432/mega_payment
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (openssl rand -hex 32)}
+      WEB_URL: ${WEB_URL:?Set WEB_URL in .env (https://pay.your-company.vn)}
+      ALLOW_INSECURE_HTTP: ${ALLOW_INSECURE_HTTP:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-MEGA Payment <noreply@your-company.vn>}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
+      LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-120}
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "127.0.0.1:${APP_PORT:-4000}:4000"   # reachable from the host (and the proxy) only
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env (e.g. pay.your-company.vn)}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:
