@@ -18,11 +18,11 @@ ok(r.status === 200, 'Department created');
 r = await admin.call('POST', '/api/admin/departments', { company_id: 1, code: 'KT', name: 'Accounting', name_vi: 'Kế toán' });
 
 console.log('1. Import dry run with deliberate errors');
-const good = Array.from({ length: 300 }, (_, i) => ({ email: `user${i}@mega-test.vn`, fullName: `Người dùng ${i}`, positionCode: i % 10 === 0 ? 'TP' : 'NV', companyCode: 'HCM', departmentCode: 'KD', roles: i % 10 === 0 ? 'approver' : 'requester', lang: i % 2 ? 'vi' : 'en' }));
+const good = Array.from({ length: 300 }, (_, i) => ({ email: `user${i}@mega-test.vn`, fullName: `Người dùng ${i}`, positionCode: i % 10 === 0 ? 'TP' : 'NV', companyCode: 'MEGA', departmentCode: 'KD', roles: i % 10 === 0 ? 'approver' : 'requester', lang: i % 2 ? 'vi' : 'en' }));
 const bad = [
   { email: 'not-an-email', fullName: 'X' }, { email: 'user1@mega-test.vn', fullName: 'Dup in file' }, { email: ADMIN_EMAIL, fullName: 'Existing' },
-  { email: 'a1@mega-test.vn', fullName: '', positionCode: 'ZZ' }, { email: 'a2@mega-test.vn', fullName: 'Bad co', companyCode: 'NOPE' }, { email: 'a3@mega-test.vn', fullName: 'Bad dept', companyCode: 'HCM', departmentCode: 'XX' },
-  { email: 'a4@mega-test.vn', fullName: 'Bad role', companyCode: 'HCM', roles: 'superuser' }, { email: 'a5@mega-test.vn', fullName: 'Roles no company', roles: 'ceo' }, { email: 'a6@mega-test.vn', fullName: 'Short pw', password: '123' },
+  { email: 'a1@mega-test.vn', fullName: '', positionCode: 'ZZ' }, { email: 'a2@mega-test.vn', fullName: 'Bad co', companyCode: 'NOPE' }, { email: 'a3@mega-test.vn', fullName: 'Bad dept', companyCode: 'MEGA', departmentCode: 'XX' },
+  { email: 'a4@mega-test.vn', fullName: 'Bad role', companyCode: 'MEGA', roles: 'superuser' }, { email: 'a5@mega-test.vn', fullName: 'Roles no company', roles: 'ceo' }, { email: 'a6@mega-test.vn', fullName: 'Short pw', password: '123' },
 ];
 const rows = [...good, ...bad];
 let t0 = Date.now();
@@ -60,10 +60,10 @@ ok(adminEn.status === 403, 'Non-admin cannot import users');
 console.log('4. Chain works on clean install (bootstrap data)');
 const requester = await login(cred.email, 'Brand-new-pass-1');
 r = await requester.call('GET', '/api/meta?companyId=1');
-ok(r.data.templates.length === 4 && r.data.categories.length === 10, 'Bootstrap templates and categories present');
+ok(r.data.templates.length === 1 && r.data.templates[0].code === 'GDNTT' && r.data.categories.length === 10, 'Bootstrap: the Dong A form and 10 categories present');
 const ch = (await admin.call('GET', '/api/admin/chains')).data.positions.find((p) => p.code === 'NV');
 ok(ch.steps.join() === 'dept_head,branch_director,chief_accountant', 'Approval chain for Staff seeded');
-r = await requester.call('POST', '/api/requests', { companyId: 1, templateId: 2, departmentId: 1, title: 'Smoke', payeeName: 'X', formData: { reason: 'r', settle_date: '2026-12-31' }, lines: [{ categoryId: 1, description: 'd', amount: 1000, vatRate: 0 }] });
+r = await requester.call('POST', '/api/requests', { companyId: 1, templateId: 1, departmentId: 1, title: 'Smoke', payeeName: 'X', formData: { reason: 'r', commitment: true }, lines: [{ categoryId: 1, description: 'd', amount: 1000, vatRate: 0 }] });
 r = await requester.call('POST', `/api/requests/${r.data.id}/submit`, {});
 ok(r.status === 400 && /No approver found for step/.test(r.data.error), 'Submit explains the missing approver when roles are not configured yet: ' + r.data.error);
 

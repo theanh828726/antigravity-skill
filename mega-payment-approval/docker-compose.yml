@@ -38,6 +38,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-MEGA Payment <noreply@your-company.vn>}
+      MAIL_REDIRECT_TO: ${MAIL_REDIRECT_TO:-}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
       LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-120}
     volumes:

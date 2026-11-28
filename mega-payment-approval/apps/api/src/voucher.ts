@@ -7,6 +7,7 @@ import { canViewReq, loadFull } from './requests.js';
 import { HttpError, TYPE_LABEL } from './workflow.js';
 import { langOf } from './i18n.js';
 import { TZ } from './tz.js';
+import { drawSlip } from './slip.js';
 
 const FONTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'fonts');
 const TEAL = '#0b7f8f';
@@ -51,6 +52,14 @@ export async function voucherRoutes(app: FastifyInstance) {
     const chunks: Buffer[] = [];
     doc.on('data', (c) => chunks.push(c));
     const done = new Promise<Buffer>((res) => doc.on('end', () => res(Buffer.concat(chunks))));
+
+    // Dong A form: print the official "Giấy đề nghị thanh toán" layout
+    if (r.template_code === 'GDNTT') {
+      drawSlip(doc, r, lang);
+      doc.end();
+      const slip = await done;
+      return reply.header('Content-Type', 'application/pdf').header('Content-Disposition', `inline; filename="${(r.code ?? 'request').replace(/[^\w.-]/g, '_')}.pdf"`).send(slip);
+    }
 
     const W = doc.page.width - 84;
     const X = 42;

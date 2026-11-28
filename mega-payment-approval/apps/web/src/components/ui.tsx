@@ -248,7 +248,7 @@ export function PinInput({ value, onChange, autoFocus, disabled }: { value: stri
     onChange(arr.join('').replace(/\s+$/, '').replace(/ /g, ''));
   };
   return (
-    <div className="flex justify-center gap-2" role="group" aria-label={t('PIN')}>
+    <div className="flex justify-center gap-1.5 sm:gap-2" role="group" aria-label={t('PIN')}>
       {Array.from({ length: 6 }, (_, i) => (
         <input key={i} ref={(el) => { refs.current[i] = el; }} type="password" inputMode="numeric" autoComplete="off" maxLength={1}
           disabled={disabled} autoFocus={autoFocus && i === 0} value={value[i] ?? ''} aria-label={`${t('PIN')} ${i + 1}`}
@@ -260,7 +260,7 @@ export function PinInput({ value, onChange, autoFocus, disabled }: { value: stri
           }}
           onKeyDown={(e) => { if (e.key === 'Backspace' && !value[i]) refs.current[i - 1]?.focus(); }}
           onPaste={(e) => { const p = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6); if (p) { e.preventDefault(); onChange(p); refs.current[Math.min(p.length, 5)]?.focus(); } }}
-          className="size-12 rounded-xl bg-white text-center text-lg font-bold text-ink ring-1 ring-slate-300 transition focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-50" />
+          className="size-11 rounded-xl bg-white text-center text-lg font-bold sm:size-12 text-ink ring-1 ring-slate-300 transition focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-50" />
       ))}
     </div>
   );

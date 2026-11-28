@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const suites = ['phase2.api.mjs', 'phase3.api.mjs'];
+const suites = ['phase2.api.mjs', 'phase3.api.mjs', 'phase5.api.mjs'];
 let failed = 0;
 for (const s of suites) {
   console.log(`\n━━━━ ${s} ━━━━`);

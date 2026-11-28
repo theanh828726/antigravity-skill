@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, FileUp, Paperclip, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { getLang, useLoc, useT } from '../lib/i18n';
+import { getLang, useLang, useLoc, useT } from '../lib/i18n';
+import { vndWordsEn, vndWordsVi } from '../lib/words';
 import { fmtMoney, fmtSize, toDateInput, useFetch } from '../lib/format';
 import { Button, Card, CardHeader, ErrorBox, Field, Input, MoneyInput, PageHeader, Select, Spinner, Textarea, useToast } from '../components/ui';
 import { LevelChip, UsageBar, fmtCompact, levelOf } from '../components/charts';
@@ -35,6 +36,7 @@ export default function RequestForm() {
   const t = useT();
   const loc = useLoc();
   const { me, companyId: ctxCompany, company } = useAuth();
+  const { lang } = useLang();
 
   const existing = useFetch<any>(editId ? `/api/requests/${editId}` : null);
   const companyId = editId ? existing.data?.company_id ?? null : ctxCompany;
@@ -214,6 +216,14 @@ export default function RequestForm() {
               {tpl.fields.map((f) => {
                 const v = formData[f.key] ?? (f.type === 'checkbox' ? false : '');
                 const set = (x: any) => setFormData((d) => ({ ...d, [f.key]: x }));
+                if (f.type === 'checkbox') {
+                  return (
+                    <label key={f.key} className="flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-3.5 text-sm leading-snug text-slate-700 ring-1 ring-slate-200 sm:col-span-2">
+                      <input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} className="mt-0.5 size-5 shrink-0 rounded accent-brand-600" />
+                      <span>{fieldLabel(f)} {f.required && <span className="text-red-500">*</span>}</span>
+                    </label>
+                  );
+                }
                 return (
                   <Field key={f.key} label={fieldLabel(f)} required={f.required} className={f.type === 'textarea' ? 'sm:col-span-2' : ''}>
                     {f.type === 'textarea' ? <Textarea value={v} onChange={(e) => set(e.target.value)} />
@@ -222,8 +232,6 @@ export default function RequestForm() {
                           <option value="">{t('— Select —')}</option>
                           {f.options?.map((o) => <option key={o} value={o}>{optionLabel(f, o)}</option>)}
                         </Select>
-                      ) : f.type === 'checkbox' ? (
-                        <input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} className="size-5 rounded accent-brand-600" />
                       ) : <Input type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'} value={v} onChange={(e) => set(e.target.value)} />}
                   </Field>
                 );
@@ -269,6 +277,7 @@ export default function RequestForm() {
               <div className="flex justify-between text-slate-600"><dt>{t('Subtotal')}</dt><dd className="tabular">{fmtMoney(subtotal)}</dd></div>
               <div className="flex justify-between text-slate-600"><dt>{t('VAT')}</dt><dd className="tabular">{fmtMoney(total - subtotal)}</dd></div>
               <div className="flex items-baseline justify-between border-t border-slate-200 pt-2 text-base font-bold"><dt>{t('Total payment')}</dt><dd className="text-mega tabular text-xl">{fmtMoney(total)}</dd></div>
+              {total > 0 && <p className="text-right text-xs italic text-slate-500">{t('In words')}: {lang === 'vi' ? vndWordsVi(total) : vndWordsEn(total)}</p>}
             </dl>
           </div>
         </Card>

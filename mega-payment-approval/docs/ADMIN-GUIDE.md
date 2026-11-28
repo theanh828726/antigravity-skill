@@ -7,16 +7,17 @@ Làm theo thứ tự dưới đây (mỗi bước nằm trong **Settings**, menu
 | # | Việc | Ở đâu | Ghi chú |
 |---|---|---|---|
 | 1 | Đổi mật khẩu Admin, đặt PIN | Avatar → Account | |
-| 2 | Tạo **Công ty / Chi nhánh** | Companies / Branches | Mã viết tắt (HCM, HN…) dùng làm tiền tố mã phiếu `HCM-2026-00001`. Nhập tên **Tiếng Anh** (bắt buộc) và **Tiếng Việt** |
+| 2 | Kiểm tra **Công ty** | Companies / Branches | Đã có sẵn: Công ty Mega, Công ty Đông Á, Công ty Maxxcare. Thêm/sửa tuỳ ý. Mã viết tắt (MEGA, DONGA, MAXX…) là tiền tố mã phiếu `MEGA-2026-00001`. Nhập tên **Tiếng Anh** (bắt buộc) và **Tiếng Việt** |
 | 3 | Tạo **Phòng ban** của từng chi nhánh | Departments | Cùng mã phòng ban ở nhiều chi nhánh sẽ được gộp khi xem báo cáo toàn hệ thống |
 | 4 | Kiểm tra **Chức danh** | Job titles | Đã có sẵn Staff → CEO. "Level" càng lớn càng cao; Trưởng phòng của một phòng là người có chức danh cao hơn người đề nghị |
 | 5 | Kiểm tra **Luồng duyệt** | Approval chains | Mặc định đã chốt: Staff/Specialist → Trưởng phòng → GĐ chi nhánh → Kế toán trưởng; Trưởng phòng → GĐ chi nhánh → KTT; GĐ chi nhánh → GĐ Tài chính → CEO. Tối đa 3 cấp. Chỉ áp dụng cho phiếu gửi từ lúc đổi |
 | 6 | Nhập **Người dùng** + vai trò | Users | Từng người, hoặc **Import CSV** cho số lượng lớn (xem bên dưới) |
 | 7 | Hạng mục chi phí | Expense categories | Dùng chung hoặc riêng từng công ty |
-| 8 | **Biểu mẫu** thật của công ty | Forms | Thêm/bớt trường, bắt buộc/không, có chứng từ bắt buộc không, nhãn EN + VI |
+| 8 | **Biểu mẫu**: đã có *Giấy đề nghị thanh toán* (Đông Á); thêm biểu mẫu khác | Forms | Thêm/bớt trường, bắt buộc/không, có chứng từ bắt buộc không, nhãn EN + VI. Biểu mẫu nào cũng in được PDF; riêng *Giấy đề nghị thanh toán* in đúng bố cục mẫu Đông Á |
 | 9 | **Ngân sách** | Budgets (menu chính) | Theo tháng × phòng ban × hạng mục. Mỗi dòng chọn *Chỉ cảnh báo* hoặc *Chặn* |
 | 10 | **Mẫu email** | Email templates | Sửa nội dung EN/VI, xem trước, "Send me a test". Kiểm tra *Email log* |
-| 11 | Kế toán, GĐ… tự đặt PIN | Mỗi người | Chưa có PIN thì không duyệt được |
+| 11 | **Nhắc quá hạn & duyệt nhanh** | Reminders & quick approve | Chỉnh số giờ nhắc / báo cấp trên, khung giờ gửi, hiệu lực liên kết duyệt nhanh. Nút *Run now* kiểm tra ngay |
+| 12 | Kế toán, GĐ… tự đặt PIN | Mỗi người | Chưa có PIN thì không duyệt được |
 
 ## Vai trò (gán theo từng công ty)
 
@@ -61,3 +62,22 @@ Người duyệt vào *Account → Approval delegation*, chọn đồng nghiệp
 | Hằng tháng | Lập/sao chép ngân sách tháng tới (*Budgets → Copy previous month*) |
 | Khi nhân sự đổi | Cập nhật vai trò, chức danh; vô hiệu hoá (bỏ chọn *Active*) người nghỉ việc |
 | Hằng quý | Thử khôi phục bản sao lưu trên máy thử |
+
+## Email: chạy thử và chạy thật
+
+- **Chạy thử**: đặt `MAIL_REDIRECT_TO=chamsockhachhang@dongapharma.com` (đã có trong `.env.production.example`). Mọi email, kể cả nhắc quá hạn, đều về hộp thư này, tiêu đề ghi `[TRIAL → người nhận dự kiến]`. Cần SMTP đã cấu hình thì mới gửi thật; chưa có SMTP thì xem nội dung ở *Email log*.
+- **Chạy thật**: xoá `MAIL_REDIRECT_TO`, nhập email thật cho từng người dùng, kiểm tra SPF/DKIM của tên miền gửi.
+
+## Duyệt nhanh từ email
+
+Email "cần duyệt" và email nhắc có liên kết **dùng một lần** tới trang tóm tắt phiếu. Người duyệt chọn *Duyệt / Trả lại / Từ chối* và nhập **PIN** (không cần đăng nhập). Liên kết gắn đúng người và đúng bước, hết hạn (mặc định 48 giờ) và tự vô hiệu khi phiếu đã được xử lý bằng cách khác. Có thể tắt hẳn ở *Reminders & quick approve*.
+
+## Nhắc quá hạn
+
+| Tình huống | Mặc định | Ai nhận |
+|---|---|---|
+| Phiếu chờ một cấp duyệt quá 24 giờ | nhắc lại mỗi 24 giờ | Người duyệt (và người được ủy quyền), kèm liên kết duyệt nhanh |
+| Quá 72 giờ | báo cấp trên (không lặp nhiều hơn mỗi 24 giờ) | Trưởng phòng → GĐ chi nhánh → GĐ Tài chính → CEO |
+| Phiếu đã duyệt nhưng chưa chi quá 48 giờ | nhắc lại mỗi 24 giờ | Kế toán được giao, hoặc toàn bộ kế toán chi nhánh |
+
+Chỉ gửi trong khung giờ cấu hình (mặc định 8h–18h giờ Việt Nam, không gửi Chủ nhật). Đồng hồ tính theo giờ thực, không loại trừ cuối tuần.

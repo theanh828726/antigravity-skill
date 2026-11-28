@@ -6,39 +6,15 @@
  *   npm run bootstrap:prod
  *
  * Tạo: tài khoản Admin (đổi mật khẩu ở lần đăng nhập đầu), chức danh mặc định + luồng duyệt đã chốt,
- * hạng mục chi phí và 4 biểu mẫu mẫu, mẫu email. Chạy lại an toàn (idempotent). Công ty / phòng ban / người dùng
+ * hạng mục chi phí, biểu mẫu "Giấy đề nghị thanh toán" (Đông Á), 3 công ty (Mega, Đông Á, Maxxcare), mẫu email. Chạy lại an toàn (idempotent). Công ty / phòng ban / người dùng
  * nhập trong Settings (hoặc nhập CSV ở tab Users).
  */
 import { randomBytes } from 'node:crypto';
 import { pool, query } from './db.js';
 import { hashSecret } from './security.js';
 import { ensureEmailTemplates } from './mailer.js';
+import { CATEGORIES, CHAINS, COMPANIES, POSITIONS, TEMPLATES } from './defaults.js';
 
-const POSITIONS: [string, string, string, number][] = [
-  ['NV', 'Staff', 'Nhân viên', 1], ['CV', 'Specialist', 'Chuyên viên', 2], ['TP', 'Department head', 'Trưởng phòng', 3],
-  ['GD', 'Branch director', 'Giám đốc chi nhánh', 4], ['FD', 'Finance director', 'Giám đốc Tài chính', 5], ['CEO', 'Chief executive officer', 'Tổng Giám đốc', 6],
-];
-const CHAINS: Record<string, string[]> = {
-  NV: ['dept_head', 'branch_director', 'chief_accountant'], CV: ['dept_head', 'branch_director', 'chief_accountant'],
-  TP: ['branch_director', 'chief_accountant'], GD: ['finance_director', 'ceo'], FD: ['ceo'],
-};
-const CATEGORIES: [string, string, string][] = [
-  ['MH', 'Purchasing / Raw materials', 'Mua hàng / Nguyên vật liệu'], ['DV', 'Outsourced services', 'Dịch vụ thuê ngoài'], ['MKT', 'Marketing & Advertising', 'Marketing & Quảng cáo'],
-  ['CTP', 'Travel expenses', 'Công tác phí'], ['VPP', 'Office supplies', 'Văn phòng phẩm'], ['LPL', 'Payroll & Benefits', 'Lương & Phúc lợi'],
-  ['BT', 'Repairs & Maintenance', 'Sửa chữa & Bảo trì'], ['MB', 'Premises rent', 'Thuê mặt bằng'], ['DN', 'Utilities', 'Điện nước & Tiện ích'], ['TP', 'Taxes & Fees', 'Thuế & Phí'],
-];
-const TEMPLATES = [
-  { code: 'TT-NCC', name: 'Supplier payment', vi: 'Thanh toán nhà cung cấp', att: true, d: 'Pay an invoice or contract to a supplier or partner.', dv: 'Thanh toán hoá đơn / hợp đồng cho nhà cung cấp, đối tác.',
-    fields: [{ key: 'invoice_no', label: 'Invoice number', label_vi: 'Số hoá đơn', type: 'text', required: true }, { key: 'contract_no', label: 'Contract / PO number', label_vi: 'Số hợp đồng / PO', type: 'text', required: false },
-      { key: 'payment_method', label: 'Payment method', label_vi: 'Hình thức thanh toán', type: 'select', required: true, options: ['Bank transfer', 'Cash'], options_vi: ['Chuyển khoản', 'Tiền mặt'] }] },
-  { code: 'TU', name: 'Advance request', vi: 'Đề nghị tạm ứng', att: false, d: 'Request an advance for planned work.', dv: 'Tạm ứng chi phí cho công việc dự kiến.',
-    fields: [{ key: 'reason', label: 'Purpose of the advance', label_vi: 'Mục đích tạm ứng', type: 'textarea', required: true }, { key: 'settle_date', label: 'Expected settlement date', label_vi: 'Ngày dự kiến hoàn ứng', type: 'date', required: true }] },
-  { code: 'HU', name: 'Advance settlement', vi: 'Hoàn ứng / Quyết toán tạm ứng', att: true, d: 'Settle a previous advance with supporting documents.', dv: 'Quyết toán khoản đã tạm ứng kèm chứng từ.',
-    fields: [{ key: 'advance_ref', label: 'Related advance request', label_vi: 'Phiếu tạm ứng liên quan', type: 'text', required: true },
-      { key: 'settle_type', label: 'Settlement result', label_vi: 'Kết quả quyết toán', type: 'select', required: true, options: ['Refund surplus', 'Pay additional', 'Balanced'], options_vi: ['Nộp lại thừa', 'Chi bổ sung', 'Khớp'] }] },
-  { code: 'CTP', name: 'Travel expense claim', vi: 'Thanh toán công tác phí', att: true, d: 'Transport, lodging and meals during business trips.', dv: 'Chi phí đi lại, lưu trú, ăn uống khi công tác.',
-    fields: [{ key: 'destination', label: 'Destination', label_vi: 'Nơi công tác', type: 'text', required: true }, { key: 'trip_from', label: 'From date', label_vi: 'Từ ngày', type: 'date', required: true }, { key: 'trip_to', label: 'To date', label_vi: 'Đến ngày', type: 'date', required: true }] },
-];
 
 const strongPassword = () => {
   const b = randomBytes(18).toString('base64').replace(/[+/=]/g, '').slice(0, 14);
@@ -64,8 +40,10 @@ async function main() {
   }
   for (const t of TEMPLATES) {
     await query('INSERT INTO form_templates (code,name,name_vi,description,description_vi,fields,require_attachment) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (code) DO NOTHING',
-      [t.code, t.name, t.vi, t.d, t.dv, JSON.stringify(t.fields), t.att]);
+      [t.code, t.name, t.vi, t.description, t.description_vi, JSON.stringify(t.fields), t.require_attachment]);
   }
+  // Companies: the three agreed defaults, plus any extra from COMPANY_CODE / COMPANY_NAME (more can be added in Settings)
+  for (const c of COMPANIES) await query('INSERT INTO companies (code,name,name_vi,address) VALUES ($1,$2,$3,$4) ON CONFLICT (code) DO NOTHING', [c.code, c.name, c.vi, c.address]);
   if (process.env.COMPANY_CODE && process.env.COMPANY_NAME) {
     await query('INSERT INTO companies (code,name,name_vi) VALUES ($1,$2,$3) ON CONFLICT (code) DO NOTHING', [process.env.COMPANY_CODE, process.env.COMPANY_NAME, process.env.COMPANY_NAME_VI ?? null]);
   }

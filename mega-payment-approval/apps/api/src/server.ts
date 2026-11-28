@@ -20,6 +20,9 @@ import { adminWorkflowRoutes } from './adminWorkflow.js';
 import { budgetRoutes } from './budgetRoutes.js';
 import { analyticsRoutes } from './analytics.js';
 import { voucherRoutes } from './voucher.js';
+import { quickRoutes } from './quickRoutes.js';
+import { settingsRoutes } from './settingsRoutes.js';
+import { startSlaWorker } from './sla.js';
 import { ensureEmailTemplates, startEmailWorker } from './mailer.js';
 import { langOf, translate } from './i18n.js';
 
@@ -115,6 +118,8 @@ export async function buildApp() {
   await app.register(budgetRoutes);
   await app.register(analyticsRoutes);
   await app.register(voucherRoutes);
+  await app.register(quickRoutes);
+  await app.register(settingsRoutes);
 
 
   // Production: phục vụ luôn frontend đã build
@@ -142,6 +147,7 @@ export async function buildApp() {
 assertProductionConfig();
 await ensureEmailTemplates();
 startEmailWorker();
+startSlaWorker();
 const app = await buildApp();
 await app.listen({ port: config.port, host: '0.0.0.0' });
 console.log(`MEGA Payment API listening on http://localhost:${config.port}`);

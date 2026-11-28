@@ -8,6 +8,7 @@ import { APPROVER_LABEL, EVENT_LABEL, fmtDate, fmtDateTime, fmtMoney, fmtSize, u
 import { Button, Card, CardHeader, ErrorBox, Spinner, StatusBadge, cx, useToast } from '../components/ui';
 import { LevelChip, UsageBar, fmtCompact, levelOf } from '../components/charts';
 import { useLang } from '../lib/i18n';
+import { vndWordsEn, vndWordsVi } from '../lib/words';
 import { PinModal, type NoteMode } from '../components/PinModal';
 import AccountingActions from '../components/AccountingActions';
 import { fieldLabel, optionLabel } from './RequestForm';
@@ -237,6 +238,7 @@ export default function RequestDetail() {
           <Card className="p-5">
             <p className="text-xs text-slate-500">{t('Total payment')}</p>
             <p className="text-mega mt-1 text-3xl font-bold tabular tracking-tight">{fmtMoney(r.total_amount)}</p>
+            <p className="mt-1 text-xs italic text-slate-500">{lang === 'vi' ? vndWordsVi(r.total_amount) : vndWordsEn(r.total_amount)}</p>
             <dl className="mt-5 space-y-3.5 text-sm">
               {[
                 [User2, t('Requester'), `${r.requester_name}${r.department_name ? ' · ' + loc({ name: r.department_name, name_vi: r.department_name_vi }) : ''}`],

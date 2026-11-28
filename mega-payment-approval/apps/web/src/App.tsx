@@ -13,6 +13,7 @@ import Profile from './pages/Profile';
 import Admin from './pages/admin/Admin';
 import Approvals from './pages/Approvals';
 import Accounting from './pages/Accounting';
+import QuickApprove from './pages/QuickApprove';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 import Budgets from './pages/Budgets';
 import Reports from './pages/Reports';
@@ -48,7 +49,10 @@ export default function App() {
       <LangProvider>
         <AuthProvider>
           <ToastProvider>
-            <Gate />
+            <Routes>
+              <Route path="/q/:token" element={<QuickApprove />} />
+              <Route path="*" element={<Gate />} />
+            </Routes>
           </ToastProvider>
         </AuthProvider>
       </LangProvider>

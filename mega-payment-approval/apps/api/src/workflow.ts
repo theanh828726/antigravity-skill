@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { enqueueEmail, fmtVnd, requestLink } from './mailer.js';
+import { createQuickLink } from './quick.js';
 
 export type ApproverType = 'dept_head' | 'branch_director' | 'chief_accountant' | 'finance_director' | 'ceo';
 export const APPROVER_TYPES: ApproverType[] = ['dept_head', 'branch_director', 'chief_accountant', 'finance_director', 'ceo'];
@@ -89,13 +90,18 @@ export async function loadCtx(db: Db, requestId: number): Promise<(ReqCtx & Reco
 
 const stepLabel = (t: ApproverType) => TYPE_LABEL[t].en;
 
-async function notifyPool(db: Db, ctx: ReqCtx & Record<string, any>, type: ApproverType, stepNo: number, total: number, requesterName: string) {
+/** Everyone who can act on a step: the pool plus active delegates. */
+export async function approverIds(db: Db, ctx: ReqCtx & Record<string, any>, type: ApproverType): Promise<number[]> {
   const pool = await poolFor(db, type, ctx);
-  const targets = new Set<number>([...pool, ...(await delegatesOf(db, pool)).map((d) => d.delegate_id)]);
-  for (const uid of targets) {
+  return [...new Set<number>([...pool, ...(await delegatesOf(db, pool)).map((d) => d.delegate_id)])];
+}
+
+async function notifyPool(db: Db, ctx: ReqCtx & Record<string, any>, type: ApproverType, stepNo: number, total: number, requesterName: string, stepId: number) {
+  for (const uid of await approverIds(db, ctx, type)) {
+    const quick = await createQuickLink(db, { requestId: ctx.id, stepId, userId: uid });
     await enqueueEmail(db, uid, 'approval_request', ctx.id, {
       code: ctx.code, title: ctx.title, requester: requesterName, amount: fmtVnd(ctx.total_amount),
-      company: ctx.company_name, link: requestLink(ctx.id), step: `${stepNo} / ${total}`,
+      company: ctx.company_name, link: requestLink(ctx.id), step: `${stepNo} / ${total}`, quick_link: quick,
     });
   }
 }
@@ -130,7 +136,8 @@ export async function startWorkflow(db: Db, requestId: number) {
     );
   }
   await db.query('UPDATE payment_requests SET current_step=$2 WHERE id=$1', [requestId, active[0].step_no]);
-  await notifyPool(db, ctx, active[0].type, 1, active.length, user.full_name);
+  const firstId = (await db.query(`SELECT id FROM request_steps WHERE request_id=$1 AND round=$2 AND status='pending' ORDER BY step_no LIMIT 1`, [requestId, ctx.round])).rows[0].id;
+  await notifyPool(db, ctx, active[0].type, 1, active.length, user.full_name, firstId);
 }
 
 export type Decision = 'approve' | 'return' | 'reject';
@@ -158,6 +165,8 @@ export async function decide(db: Db, requestId: number, actorId: number, action:
     `UPDATE request_steps SET status=$3, acted_by=$4, on_behalf_of=$5, acted_at=now(), note=$6 WHERE request_id=$1 AND id=$2`,
     [requestId, step.id, status, actorId, onBehalf, note],
   );
+  // Any quick-approve links for this step die as soon as it is decided (by whatever route)
+  await db.query('UPDATE quick_tokens SET used_at=now() WHERE step_id=$1 AND used_at IS NULL', [step.id]);
 
   const total = (await db.query(`SELECT count(*)::int AS n FROM request_steps WHERE request_id=$1 AND round=$2 AND status<>'skipped'`, [requestId, ctx.round])).rows[0].n;
   const base = { code: ctx.code, title: ctx.title, amount: fmtVnd(ctx.total_amount), company: ctx.company_name, link: requestLink(requestId), actor: actorName, note: note ?? '—' };
@@ -170,7 +179,7 @@ export async function decide(db: Db, requestId: number, actorId: number, action:
       await db.query(`UPDATE payment_requests SET current_step=$2, updated_at=now() WHERE id=$1`, [requestId, next.step_no]);
       await db.query(`INSERT INTO request_events (request_id, actor_id, action, from_status, to_status, step, round, note) VALUES ($1,$2,'approved','pending','pending',$3,$4,$5)`, [requestId, actorId, step.step_no, ctx.round, note]);
       const idx = (await db.query(`SELECT count(*)::int AS n FROM request_steps WHERE request_id=$1 AND round=$2 AND status<>'skipped' AND step_no<=$3`, [requestId, ctx.round, next.step_no])).rows[0].n;
-      await notifyPool(db, ctx, next.approver_type, idx, total, reqUser);
+      await notifyPool(db, ctx, next.approver_type, idx, total, reqUser, next.id);
     } else {
       await db.query(`UPDATE payment_requests SET status='approved', current_step=0, approved_at=now(), updated_at=now() WHERE id=$1`, [requestId]);
       await db.query(`INSERT INTO request_events (request_id, actor_id, action, from_status, to_status, step, round, note) VALUES ($1,$2,'approved','pending','approved',$3,$4,$5)`, [requestId, actorId, step.step_no, ctx.round, note]);

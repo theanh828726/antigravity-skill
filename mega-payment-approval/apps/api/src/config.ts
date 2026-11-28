@@ -23,6 +23,8 @@ export const config = {
     pass: process.env.SMTP_PASS ?? '',
     from: process.env.SMTP_FROM ?? 'MEGA Payment <noreply@example.com>',
   },
+  /** Trial mode: every outgoing email is delivered to this single address (subject shows the intended recipient) */
+  mailRedirectTo: (process.env.MAIL_REDIRECT_TO ?? '').trim(),
   rateLimitPerMinute: Number(process.env.RATE_LIMIT_PER_MINUTE ?? 600),
   /** Sign-in requests per IP per minute. Kept generous because a whole office shares one public IP; wrong-password abuse is limited separately per IP+email. */
   loginRateLimit: Number(process.env.LOGIN_RATE_LIMIT ?? 120),

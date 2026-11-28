@@ -17,6 +17,7 @@
 | Cấu hình production | Từ chối khởi động nếu `JWT_SECRET` yếu/mặc định, mật khẩu CSDL demo, hoặc `WEB_URL` không phải https |
 | Truy vấn | Toàn bộ tham số hoá (chống SQL injection); validate đầu vào bằng schema |
 | Nhật ký | Cookie/Authorization được ẩn khỏi log |
+| Duyệt nhanh qua email | Liên kết ngẫu nhiên 256 bit, chỉ lưu bản băm; gắn đúng (người duyệt, bước); dùng một lần (đánh dấu nguyên tử); hết hạn; vô hiệu khi bước đã xử lý; trang chỉ lộ tóm tắt phiếu; **vẫn bắt buộc PIN** (có khoá khi sai); giới hạn tốc độ; ghi `audit_logs` |
 | Hạ tầng | CSDL không mở ra ngoài (chỉ container app truy cập); app chạy bằng người dùng không phải root trong container |
 
 ## Danh sách kiểm tra trước khi chạy thật
@@ -38,5 +39,4 @@
 | Bộ đếm đăng nhập sai và giới hạn tốc độ nằm trong bộ nhớ của tiến trình | Chỉ đúng khi chạy **một** bản app (đủ cho quy mô này). Khởi động lại thì đếm lại từ đầu | Nếu chạy nhiều bản app: chuyển sang Redis |
 | Chứng từ đính kèm lưu trên ổ đĩa (volume) | Cần sao lưu cùng CSDL; không dùng chung giữa nhiều máy | Chuyển sang S3 khi cần |
 | Không có xác thực hai yếu tố cho đăng nhập (PIN chỉ xác nhận duyệt) | Mật khẩu bị lộ ⇒ người lạ xem được dữ liệu (chưa duyệt được nếu không có PIN) | Thêm SSO/2FA khi công ty có IdP |
-| Email duyệt chỉ dẫn tới trang đăng nhập (không có nút "Duyệt nhanh") | An toàn hơn, nhưng thêm vài thao tác | Có thể thêm liên kết một lần dùng nếu chấp nhận rủi ro |
-| Chưa có nhắc quá hạn (SLA) tự động | Phiếu kẹt chỉ thấy trên Dashboard | Cần anh chốt ngưỡng giờ |
+| Ai nhận được email duyệt nhanh *và* biết PIN của người duyệt thì duyệt thay được | Rủi ro thấp (cần cả hai); PIN sai 5 lần bị khoá, liên kết hết hạn và chỉ dùng một lần | Có thể tắt tính năng ở *Reminders & quick approve*; nhắc người duyệt không chia sẻ PIN |

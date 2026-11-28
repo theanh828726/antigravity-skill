@@ -42,11 +42,10 @@ Không có tên miền (chạy thử trong mạng nội bộ, HTTP): đặt `WEB
 
 ```bash
 docker compose exec -e ADMIN_EMAIL=it@your-company.vn -e ADMIN_NAME="IT Admin" \
-  -e COMPANY_CODE=HCM -e COMPANY_NAME="MEGA We Care - Ho Chi Minh" -e COMPANY_NAME_VI="MEGA We Care - TP. Hồ Chí Minh" \
   app node apps/api/dist/bootstrap.js
 ```
 
-Lệnh in **mật khẩu tạm thời một lần** (hoặc đặt `-e ADMIN_PASSWORD=...`). Đăng nhập, đổi mật khẩu và đặt mã PIN. Lệnh này cũng nạp sẵn: 6 chức danh + luồng duyệt đã chốt, 10 hạng mục chi phí, 4 biểu mẫu mẫu và 7 mẫu email song ngữ. Chạy lại an toàn (không ghi đè). Tiếp theo làm theo [ADMIN-GUIDE.md](ADMIN-GUIDE.md).
+Lệnh in **mật khẩu tạm thời một lần** (hoặc đặt `-e ADMIN_PASSWORD=...`). Đăng nhập, đổi mật khẩu và đặt mã PIN. Lệnh này cũng nạp sẵn: 3 công ty (Mega, Đông Á, Maxxcare), 6 chức danh + luồng duyệt đã chốt, 10 hạng mục chi phí, biểu mẫu *Giấy đề nghị thanh toán* (Đông Á) và 10 mẫu email song ngữ. Chạy lại an toàn (không ghi đè). Tiếp theo làm theo [ADMIN-GUIDE.md](ADMIN-GUIDE.md).
 
 > **Không** chạy `npm run seed` trên hệ thống thật: seed là dữ liệu demo và có thể xoá sạch dữ liệu.
 
@@ -59,6 +58,7 @@ Lệnh in **mật khẩu tạm thời một lần** (hoặc đặt `-e ADMIN_PAS
 | `POSTGRES_PASSWORD` | ✔ | Mật khẩu CSDL |
 | `JWT_SECRET` | ✔ | Khoá ký phiên đăng nhập, ≥ 32 ký tự. Đổi khoá = mọi người phải đăng nhập lại |
 | `SMTP_HOST/PORT/USER/PASS/FROM` | khuyến nghị | Để trống `SMTP_HOST` thì email chỉ được ghi vào *Settings → Email log* (không gửi thật) |
+| `MAIL_REDIRECT_TO` | không | **Chế độ chạy thử**: mọi email gửi về địa chỉ này (tiêu đề ghi người nhận dự kiến). Để trống khi chạy thật |
 | `APP_TIMEZONE` | không | Múi giờ nghiệp vụ, mặc định `Asia/Ho_Chi_Minh` (quyết định tháng của ngân sách và bộ lọc ngày) |
 | `RATE_LIMIT_PER_MINUTE` | không | Giới hạn yêu cầu/phút cho **mỗi người dùng đã đăng nhập** (mặc định 600) |
 | `LOGIN_RATE_LIMIT` | không | Yêu cầu đăng nhập/phút/IP (mặc định 120, vì cả văn phòng thường dùng chung một IP) |

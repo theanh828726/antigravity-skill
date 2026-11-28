@@ -10,6 +10,7 @@ Hệ thống **đề nghị & duyệt thanh toán nhiều cấp**, đa công ty 
 | 2 | Luồng duyệt theo chức danh (≤ 3 cấp), duyệt hàng loạt bằng PIN, ủy quyền, hàng chờ kế toán, email song ngữ, song ngữ toàn hệ thống | ✅ |
 | 3 | Ngân sách (chặn / cảnh báo), dashboard CEO/FD, thời gian xử lý, báo cáo + xuất Excel/CSV, phiếu chi PDF | ✅ |
 | 4 | Bàn giao: Docker + HTTPS, sao lưu/khôi phục, gia cố bảo mật, nhập người dùng CSV, tối ưu hiệu năng, tài liệu, UAT, kiểm thử tự động | ✅ |
+| 5 | Biểu mẫu **Giấy đề nghị thanh toán (Đông Á)** + phiếu in PDF theo mẫu, 3 công ty (Mega, Đông Á, Maxxcare), **duyệt nhanh qua email** (liên kết một lần + PIN), **nhắc quá hạn tự động** + báo cấp trên, chế độ thử email | ✅ |
 
 ## Tài liệu
 
@@ -40,7 +41,7 @@ npm run dev:api              # http://localhost:4000
 npm run dev:web              # http://localhost:5173
 ```
 
-Tài khoản demo (mật khẩu `Mega@2026`, PIN `123456`): `admin@mega.vn`, `ceo@mega.vn`, `fd@mega.vn`, `gd.hcm@mega.vn`, `tp.kd.hcm@mega.vn`, `ktt.hcm@mega.vn`, `kt1.hcm@mega.vn`, `nv.kd1.hcm@mega.vn` (chi nhánh `hcm`, `hn`, `dn`, `ct`, `hp`).
+Tài khoản demo (mật khẩu `Mega@2026`, PIN `123456`): `admin@mega.vn`, `ceo@mega.vn`, `fd@mega.vn`, `gd.mega@mega.vn`, `tp.kd.mega@mega.vn`, `ktt.mega@mega.vn`, `kt1.mega@mega.vn`, `nv.kd1.mega@mega.vn` (công ty `mega`, `donga`, `maxx`).
 
 > **Triển khai thật** thì không dùng `seed`/tài khoản demo: xem [docs/DEPLOY.md](docs/DEPLOY.md) (`bootstrap` tạo Admin + danh mục chuẩn).
 
@@ -63,5 +64,9 @@ Dockerfile · docker-compose.yml · .env.production.example
 - Phiếu **bị trả lại hoặc bị từ chối** vẫn **sửa và gửi lại** được (tăng "lần gửi"); mọi bước được lưu trong `request_events`.
 - Phiếu đang chờ duyệt / đã duyệt không sửa được. Mã phiếu: `<CÔNG TY>-<NĂM>-<SỐ>`.
 - **PIN 6 số** cho Duyệt / Trả lại / Từ chối (một lần cho cả lô); sai 5 lần khoá 15 phút.
+- **Biểu mẫu mặc định**: *Giấy đề nghị thanh toán* của Đông Á (lý do, mã chi phí, cam kết; hệ thống tự điền người đề nghị, bộ phận, tổng tiền, số tiền bằng chữ và khối chữ ký điện tử). Thêm biểu mẫu khác ở *Settings → Forms*.
+- **Duyệt nhanh qua email**: email gửi người duyệt có liên kết dùng một lần (hết hạn, gắn đúng người + đúng bước); mở ra xem tóm tắt và quyết định bằng **PIN**, không cần đăng nhập. Vô hiệu ngay khi bước đã được xử lý bằng cách khác.
+- **Nhắc quá hạn** (mặc định 24 giờ, lặp 24 giờ, báo cấp trên sau 72 giờ, kế toán sau 48 giờ; chỉ gửi 8h–18h, trừ Chủ nhật): chỉnh ở *Settings → Reminders & quick approve*.
+- **Chế độ thử email** `MAIL_REDIRECT_TO`: mọi email gửi về một hộp thư, tiêu đề ghi người nhận dự kiến.
 - **Ngân sách** theo tháng × phòng ban × hạng mục; mỗi dòng *Chặn* hoặc *Chỉ cảnh báo*. Tháng tính theo giờ Việt Nam (`APP_TIMEZONE`).
 - Song ngữ: giao diện, danh mục (`name`/`name_vi`), lỗi API (header `X-Lang`), email (theo ngôn ngữ người nhận), Excel/PDF.

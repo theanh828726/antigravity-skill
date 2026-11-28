@@ -13,13 +13,13 @@ const ROLES = [
   ['admin@mega.vn', ['/', '/approvals', '/requests', '/requests/new', '/accounting', '/dashboard', '/budgets', '/reports', '/admin', '/profile']],
   ['ceo@mega.vn', ['/', '/dashboard', '/budgets', '/reports', '/approvals', '/requests', '/profile']],
   ['fd@mega.vn', ['/', '/dashboard', '/budgets', '/reports', '/approvals']],
-  ['gd.hcm@mega.vn', ['/', '/approvals', '/dashboard', '/budgets', '/reports']],
-  ['tp.kd.hcm@mega.vn', ['/', '/approvals', '/requests', '/requests/new']],
-  ['kt1.hcm@mega.vn', ['/', '/accounting', '/budgets', '/requests']],
-  ['ktt.hcm@mega.vn', ['/', '/accounting', '/approvals', '/budgets']],
-  ['nv.kd1.hcm@mega.vn', ['/', '/requests', '/requests/new', '/profile']],
+  ['gd.mega@mega.vn', ['/', '/approvals', '/dashboard', '/budgets', '/reports']],
+  ['tp.kd.mega@mega.vn', ['/', '/approvals', '/requests', '/requests/new']],
+  ['kt1.mega@mega.vn', ['/', '/accounting', '/budgets', '/requests']],
+  ['ktt.mega@mega.vn', ['/', '/accounting', '/approvals', '/budgets']],
+  ['nv.kd1.mega@mega.vn', ['/', '/requests', '/requests/new', '/profile']],
 ];
-const ADMIN_TABS = ['Users', 'Companies / Branches', 'Departments', 'Job titles', 'Approval chains', 'Expense categories', 'Forms', 'Email templates', 'Email log'];
+const ADMIN_TABS = ['Users', 'Companies / Branches', 'Departments', 'Job titles', 'Approval chains', 'Expense categories', 'Forms', 'Email templates', 'Email log', 'Reminders & quick approve'];
 
 (async () => {
   const browser = await chromium.launch();
@@ -61,7 +61,7 @@ const ADMIN_TABS = ['Users', 'Companies / Branches', 'Departments', 'Job titles'
         if (lang === 'vi') for (const tab of await page.locator('button[role=tab]').all()) { await tab.click(); await page.waitForTimeout(300); checks++; }
       }
       // open a request detail
-      if (email === 'nv.kd1.hcm@mega.vn') {
+      if (email === 'nv.kd1.mega@mega.vn') {
         await page.goto(BASE + '/requests');
         await page.waitForSelector('table');
         await page.locator('tbody tr a').first().click();

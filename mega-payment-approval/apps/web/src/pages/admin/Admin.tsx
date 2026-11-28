@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Eye, FileUp, Mail, Pencil, Plus, Send, ShieldOff, Trash2 } from 'lucide-react';
+import { ArrowRight, BellRing, Eye, FileUp, Mail, Pencil, Play, Plus, Send, ShieldOff, Trash2, Zap } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ROLE_LABEL, type Role } from '../../lib/auth';
 import { useLoc, useT } from '../../lib/i18n';
@@ -20,6 +20,7 @@ const TABS = [
   { key: 'templates', label: 'Forms' },
   { key: 'emails', label: 'Email templates' },
   { key: 'emaillog', label: 'Email log' },
+  { key: 'reminders', label: 'Reminders & quick approve' },
 ] as const;
 type Tab = (typeof TABS)[number]['key'];
 
@@ -37,7 +38,7 @@ export default function Admin() {
           </button>
         ))}
       </div>
-      {tab === 'users' ? <Users /> : tab === 'templates' ? <Templates /> : tab === 'chains' ? <Chains /> : tab === 'emails' ? <EmailTemplates /> : tab === 'emaillog' ? <EmailLog /> : <Simple key={tab} entity={tab} />}
+      {tab === 'users' ? <Users /> : tab === 'templates' ? <Templates /> : tab === 'chains' ? <Chains /> : tab === 'emails' ? <EmailTemplates /> : tab === 'emaillog' ? <EmailLog /> : tab === 'reminders' ? <Reminders /> : <Simple key={tab} entity={tab} />}
     </div>
   );
 }
@@ -505,5 +506,89 @@ function EmailLog() {
         <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 font-sans text-sm leading-relaxed">{view?.body}</pre>
       </Modal>
     </Card>
+  );
+}
+
+/* ---------- Overdue reminders + quick approve ---------- */
+function Reminders() {
+  const t = useT();
+  const toast = useToast();
+  const { data, loading, reload } = useFetch<Row>('/api/admin/settings');
+  const [sla, setSla] = useState<Row | null>(null);
+  const [quick, setQuick] = useState<Row | null>(null);
+  const [busy, setBusy] = useState<'save' | 'run' | null>(null);
+  const [err, setErr] = useState('');
+  const [ran, setRan] = useState<Row | null>(null);
+  if (data && !sla) { setSla({ ...data.sla }); setQuick({ ...data.quick }); }
+  if (loading || !sla || !quick) return <Spinner />;
+
+  const num = (k: string, label: string, hint: string, min = 1, max = 720) => (
+    <Field label={t(label)} hint={t(hint)}>
+      <Input type="number" min={min} max={max} value={sla[k]} onChange={(e) => setSla({ ...sla, [k]: Number(e.target.value) })} />
+    </Field>
+  );
+  async function save() {
+    setBusy('save'); setErr('');
+    try { await api.put('/api/admin/settings', { sla, quick }); toast('ok', t('Settings saved')); reload(); } catch (e: any) { setErr(e.message); } finally { setBusy(null); }
+  }
+  async function run() {
+    setBusy('run'); setErr('');
+    try { setRan(await api.post('/api/admin/sla/run', {})); } catch (e: any) { setErr(e.message); } finally { setBusy(null); }
+  }
+
+  return (
+    <div className="space-y-5">
+      <Card>
+        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+          <span className="grid size-9 place-items-center rounded-xl bg-brand-50 text-brand-600"><Mail className="size-[18px]" /></span>
+          <div><h3 className="text-[15px] font-semibold">{t('Email delivery')}</h3><p className="text-[13px] text-slate-500">{data!.smtpConfigured ? t('SMTP is configured: emails are sent.') : t('SMTP is not configured: emails are only recorded in the Email log.')}</p></div>
+        </div>
+        {data!.mailRedirectTo && <p className="bg-amber-50 px-5 py-3 text-sm text-amber-900">{t('Trial mode: every email is delivered to {email} (the subject shows the intended recipient). Clear MAIL_REDIRECT_TO to send to real users.', { email: data!.mailRedirectTo })}</p>}
+      </Card>
+
+      <Card>
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 place-items-center rounded-xl bg-amber-50 text-amber-700"><BellRing className="size-[18px]" /></span>
+            <div><h3 className="text-[15px] font-semibold">{t('Overdue reminders')}</h3><p className="text-[13px] text-slate-500">{t('Approvers and accountants are reminded automatically; badly overdue requests are escalated to the next level.')}</p></div>
+          </div>
+          <label className="flex shrink-0 items-center gap-2 text-sm font-medium"><input type="checkbox" checked={!!sla.enabled} onChange={(e) => setSla({ ...sla, enabled: e.target.checked })} className="size-4 accent-brand-600" /> {t('Enabled')}</label>
+        </div>
+        <div className={cx('grid gap-4 p-5 sm:grid-cols-2', !sla.enabled && 'opacity-50')}>
+          {num('approvalHours', 'Remind approvers after (hours)', 'How long a request may wait at one approval step')}
+          {num('repeatHours', 'Repeat every (hours)', 'Minimum time between two reminders for the same item')}
+          {num('escalateHours', 'Escalate to the next level after (hours)', 'Department head → Branch director → Finance director → CEO', 1, 2160)}
+          {num('accountingHours', 'Remind accounting after (hours)', 'Approved requests that are still not paid')}
+          <Field label={t('Send only between (local hour)')} hint={t('Business time zone. Nothing is sent outside this window.')}>
+            <div className="flex items-center gap-2"><Input type="number" min={0} max={23} value={sla.sendFrom} onChange={(e) => setSla({ ...sla, sendFrom: Number(e.target.value) })} /><span className="text-slate-400">→</span><Input type="number" min={1} max={24} value={sla.sendTo} onChange={(e) => setSla({ ...sla, sendTo: Number(e.target.value) })} /></div>
+          </Field>
+          <label className="flex items-center gap-2.5 self-end pb-2.5 text-sm"><input type="checkbox" checked={!!sla.sundays} onChange={(e) => setSla({ ...sla, sundays: e.target.checked })} className="size-4 accent-brand-600" /> {t('Also send on Sundays')}</label>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-5 py-3">
+          <Button variant="secondary" loading={busy === 'run'} onClick={run} icon={<Play className="size-4" />}>{t('Run now')}</Button>
+          <span className="text-xs text-slate-500">{t('Checks everything overdue right now, ignoring the sending window. Results appear in the Email log.')}</span>
+          {ran && <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800">{t('{r} reminders · {e} escalations · {a} accounting reminders sent', { r: ran.reminders, e: ran.escalations, a: ran.accounting })}</span>}
+        </div>
+      </Card>
+
+      <Card>
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><Zap className="size-[18px]" /></span>
+            <div><h3 className="text-[15px] font-semibold">{t('Quick approve from email')}</h3><p className="text-[13px] text-slate-500">{t('Emails to approvers carry a one-time link. The approver opens it, sees the request and decides with their PIN, no sign-in needed.')}</p></div>
+          </div>
+          <label className="flex shrink-0 items-center gap-2 text-sm font-medium"><input type="checkbox" checked={!!quick.enabled} onChange={(e) => setQuick({ ...quick, enabled: e.target.checked })} className="size-4 accent-brand-600" /> {t('Enabled')}</label>
+        </div>
+        <div className={cx('grid gap-4 p-5 sm:grid-cols-2', !quick.enabled && 'opacity-50')}>
+          <Field label={t('Link validity (hours)')} hint={t('The link also stops working once the step has been decided by any route.')}>
+            <Input type="number" min={1} max={336} value={quick.validHours} onChange={(e) => setQuick({ ...quick, validHours: Number(e.target.value) })} />
+          </Field>
+          <p className="self-end rounded-xl bg-slate-50 p-3 text-xs text-slate-600">{t('Safe by design: the link identifies the approver and the exact step, works once, expires, and every decision still needs the approver’s PIN (5 wrong tries lock it).')}</p>
+        </div>
+      </Card>
+
+      {err && <ErrorBox message={err} />}
+      <div className="flex justify-end"><Button loading={busy === 'save'} onClick={save}>{t('Save settings')}</Button></div>
+    </div>
   );
 }

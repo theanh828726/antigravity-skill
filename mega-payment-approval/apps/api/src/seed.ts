@@ -8,78 +8,18 @@ import { hashSecret } from './security.js';
 import { ensureEmailTemplates } from './mailer.js';
 import { decide, startWorkflow, type ApproverType } from './workflow.js';
 import { localMonthSql, localYearMonth } from './tz.js';
+import { CATEGORIES, CHAINS, COMPANIES, POSITIONS, TEMPLATES } from './defaults.js';
 
 const RESET = process.argv.includes('--reset');
 const DEMO_PASSWORD = 'Mega@2026';
 const DEMO_PIN = '123456';
 const db: any = pool;
 
-const COMPANIES = [
-  { code: 'HCM', name: 'MEGA We Care – Ho Chi Minh Branch', vi: 'MEGA We Care – Chi nhánh TP. Hồ Chí Minh', address: 'Ho Chi Minh City' },
-  { code: 'HN', name: 'MEGA We Care – Hanoi Branch', vi: 'MEGA We Care – Chi nhánh Hà Nội', address: 'Hanoi' },
-  { code: 'DN', name: 'MEGA We Care – Da Nang Branch', vi: 'MEGA We Care – Chi nhánh Đà Nẵng', address: 'Da Nang' },
-  { code: 'CT', name: 'MEGA We Care – Can Tho Branch', vi: 'MEGA We Care – Chi nhánh Cần Thơ', address: 'Can Tho' },
-  { code: 'HP', name: 'MEGA We Care – Hai Phong Branch', vi: 'MEGA We Care – Chi nhánh Hải Phòng', address: 'Hai Phong' },
-];
 const DEPARTMENTS: [string, string, string][] = [
   ['KD', 'Sales', 'Kinh doanh'], ['MKT', 'Marketing', 'Marketing'], ['KT', 'Accounting', 'Kế toán'], ['NS', 'Human Resources', 'Nhân sự'],
   ['KV', 'Logistics', 'Kho vận'], ['IT', 'Information Technology', 'Công nghệ thông tin'], ['HC', 'Administration', 'Hành chính'],
 ];
-const POSITIONS: [string, string, string, number][] = [
-  ['NV', 'Staff', 'Nhân viên', 1], ['CV', 'Specialist', 'Chuyên viên', 2], ['TP', 'Department head', 'Trưởng phòng', 3],
-  ['GD', 'Branch director', 'Giám đốc chi nhánh', 4], ['FD', 'Finance director', 'Giám đốc Tài chính', 5], ['CEO', 'Chief executive officer', 'Tổng Giám đốc', 6],
-];
 // Luồng duyệt theo chức danh người đề nghị (đã chốt với anh)
-const CHAINS: Record<string, ApproverType[]> = {
-  NV: ['dept_head', 'branch_director', 'chief_accountant'],
-  CV: ['dept_head', 'branch_director', 'chief_accountant'],
-  TP: ['branch_director', 'chief_accountant'],
-  GD: ['finance_director', 'ceo'],
-  FD: ['ceo'],
-};
-const CATEGORIES: [string, string, string][] = [
-  ['MH', 'Purchasing / Raw materials', 'Mua hàng / Nguyên vật liệu'], ['DV', 'Outsourced services', 'Dịch vụ thuê ngoài'],
-  ['MKT', 'Marketing & Advertising', 'Marketing & Quảng cáo'], ['CTP', 'Travel expenses', 'Công tác phí'],
-  ['VPP', 'Office supplies', 'Văn phòng phẩm'], ['LPL', 'Payroll & Benefits', 'Lương & Phúc lợi'],
-  ['BT', 'Repairs & Maintenance', 'Sửa chữa & Bảo trì'], ['MB', 'Premises rent', 'Thuê mặt bằng'],
-  ['DN', 'Utilities', 'Điện nước & Tiện ích'], ['TP', 'Taxes & Fees', 'Thuế & Phí'],
-];
-const TEMPLATES = [
-  {
-    code: 'TT-NCC', name: 'Supplier payment', vi: 'Thanh toán nhà cung cấp', require_attachment: true,
-    description: 'Pay an invoice or contract to a supplier or partner.', description_vi: 'Thanh toán hoá đơn / hợp đồng cho nhà cung cấp, đối tác.',
-    fields: [
-      { key: 'invoice_no', label: 'Invoice number', label_vi: 'Số hoá đơn', type: 'text', required: true },
-      { key: 'contract_no', label: 'Contract / PO number', label_vi: 'Số hợp đồng / PO', type: 'text', required: false },
-      { key: 'payment_method', label: 'Payment method', label_vi: 'Hình thức thanh toán', type: 'select', required: true, options: ['Bank transfer', 'Cash'], options_vi: ['Chuyển khoản', 'Tiền mặt'] },
-    ],
-  },
-  {
-    code: 'TU', name: 'Advance request', vi: 'Đề nghị tạm ứng', require_attachment: false,
-    description: 'Request an advance for planned work.', description_vi: 'Tạm ứng chi phí cho công việc dự kiến.',
-    fields: [
-      { key: 'reason', label: 'Purpose of the advance', label_vi: 'Mục đích tạm ứng', type: 'textarea', required: true },
-      { key: 'settle_date', label: 'Expected settlement date', label_vi: 'Ngày dự kiến hoàn ứng', type: 'date', required: true },
-    ],
-  },
-  {
-    code: 'HU', name: 'Advance settlement', vi: 'Hoàn ứng / Quyết toán tạm ứng', require_attachment: true,
-    description: 'Settle a previous advance with supporting documents.', description_vi: 'Quyết toán khoản đã tạm ứng kèm chứng từ.',
-    fields: [
-      { key: 'advance_ref', label: 'Related advance request', label_vi: 'Phiếu tạm ứng liên quan', type: 'text', required: true },
-      { key: 'settle_type', label: 'Settlement result', label_vi: 'Kết quả quyết toán', type: 'select', required: true, options: ['Refund surplus', 'Pay additional', 'Balanced'], options_vi: ['Nộp lại thừa', 'Chi bổ sung', 'Khớp'] },
-    ],
-  },
-  {
-    code: 'CTP', name: 'Travel expense claim', vi: 'Thanh toán công tác phí', require_attachment: true,
-    description: 'Transport, lodging and meals during business trips.', description_vi: 'Chi phí đi lại, lưu trú, ăn uống khi công tác.',
-    fields: [
-      { key: 'destination', label: 'Destination', label_vi: 'Nơi công tác', type: 'text', required: true },
-      { key: 'trip_from', label: 'From date', label_vi: 'Từ ngày', type: 'date', required: true },
-      { key: 'trip_to', label: 'To date', label_vi: 'Đến ngày', type: 'date', required: true },
-    ],
-  },
-];
 
 async function main() {
   const existing = await query('SELECT count(*)::int AS n FROM companies');
@@ -158,7 +98,7 @@ async function main() {
     const k = c.code.toLowerCase();
     const co = c.code;
     U[co] = {};
-    U[co].gd = await addUser(`gd.${k}@mega.vn`, `Branch Director ${c.address}`, { pos: 'GD', company: co, dept: 'HC', roles: [[co, 'branch_director']] });
+    U[co].gd = await addUser(`gd.${k}@mega.vn`, `Branch Director ${c.short}`, { pos: 'GD', company: co, dept: 'HC', roles: [[co, 'branch_director']] });
     U[co].tpkd = await addUser(`tp.kd.${k}@mega.vn`, `Lê Văn Hùng (Sales head ${co})`, { pos: 'TP', company: co, dept: 'KD', roles: [[co, 'approver']] });
     U[co].tpmkt = await addUser(`tp.mkt.${k}@mega.vn`, `Phạm Thị Lan (Marketing head ${co})`, { pos: 'TP', company: co, dept: 'MKT', roles: [[co, 'approver']] });
     U[co].tpkv = await addUser(`tp.kv.${k}@mega.vn`, `Ngô Thanh Sơn (Logistics head ${co})`, { pos: 'TP', company: co, dept: 'KV', roles: [[co, 'approver']] });
@@ -176,8 +116,8 @@ async function main() {
     for (const [u, key, name, pos, dept] of reqs) U[co][key] = await addUser(`${u}.${k}@mega.vn`, `${name} (${co})`, { pos, company: co, dept, roles: [[co, 'requester']] });
   }
 
-  // ----- Phiếu mẫu chạy qua engine workflow thật (chi nhánh HCM) -----
-  const co = 'HCM';
+  // ----- Phiếu mẫu chạy qua engine workflow thật (chi nhánh Mega) -----
+  const co = 'MEGA';
   const cid = companyIds[co];
   let seq = 0;
   async function sample(o: { title: string; payee: string; amount: number; tpl: number; by: string; cat: number; attach?: boolean }) {
@@ -186,8 +126,8 @@ async function main() {
     const r = await query(
       `INSERT INTO payment_requests (code, company_id, template_id, requester_id, department_id, title, payee_name, total_amount, status, current_step, submitted_at, form_data)
        VALUES ($1,$2,$3,$4,(SELECT department_id FROM users WHERE id=$4),$5,$6,$7,'pending',1,now() - interval '3 days',$8) RETURNING id`,
-      [code, cid, tplIds[o.tpl], requester, o.title, o.payee, o.amount,
-        JSON.stringify(o.tpl === 0 ? { invoice_no: `INV-${1000 + seq}`, payment_method: 'Bank transfer' } : { reason: o.title, settle_date: '2026-12-15' })],
+      [code, cid, tplIds[0], requester, o.title, o.payee, o.amount,
+        JSON.stringify({ reason: o.title, cost_code: `CP-${String(100 + seq)}`, commitment: true })],
     );
     const id = r[0].id as number;
     await query('INSERT INTO request_lines (request_id, category_id, description, amount, vat_rate) VALUES ($1,$2,$3,$4,0)', [id, catIds[o.cat], o.title, o.amount]);
@@ -255,13 +195,13 @@ async function main() {
   };
   const FAIL: Record<string, number> = { dept_head: 0.06, branch_director: 0.035, chief_accountant: 0.025 };
   const chiefKey = 'ktt', gdKey = 'gd';
-  const cnt: Record<string, number> = { HCM: seq, HN: 0, DN: 0, CT: 0, HP: 0 };
+  const cnt: Record<string, number> = { MEGA: seq, DONGA: 0, MAXX: 0 };
   const now = Date.now();
   const insEv = (rid: number, actor: number | null, action: string, from: string | null, to: string | null, at: Date, step: number | null, note: string | null = null) =>
     query(`INSERT INTO request_events (request_id, actor_id, action, from_status, to_status, step, round, note, created_at) VALUES ($1,$2,$3,$4,$5,$6,1,$7,$8)`, [rid, actor, action, from, to, step, note, at]);
 
   for (let i = 0; i < 620; i++) {
-    const c = wpick<string>([['HCM', 38], ['HN', 24], ['DN', 15], ['CT', 12], ['HP', 11]]);
+    const c = wpick<string>([['MEGA', 50], ['DONGA', 32], ['MAXX', 18]]);
     const ukey = pick(Object.keys(KEY_DEPT));
     const dept = KEY_DEPT[ukey];
     const requester = U[c][ukey];
@@ -315,7 +255,7 @@ async function main() {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,1,$11,$12,$13,$14,$15,$16,$17,$18,$19,$19) RETURNING id`,
       [code, companyIds[c], tplIds[0], requester, deptIds[c][dept], title, payee, total, status, curStep, acc,
         draft ? null : submitted, approvedAt, paidAt, paidAt ? acc : null, paidAt ? `PC-2026-${String(1000 + i)}` : null,
-        paidAt ?? (['rejected', 'cancelled'].includes(status) ? submitted : null), JSON.stringify({ invoice_no: `INV-${20000 + i}`, payment_method: 'Bank transfer' }), submitted]);
+        paidAt ?? (['rejected', 'cancelled'].includes(status) ? submitted : null), JSON.stringify({ reason: title, cost_code: `CP-${String(200 + (i % 90))}`, commitment: true }), submitted]);
     const id = r[0].id as number;
     for (let k = 0; k < lines.length; k++) await query('INSERT INTO request_lines (request_id, category_id, description, amount, vat_rate, sort) VALUES ($1,$2,$3,$4,$5,$6)', [id, catIds[lines[k].cat], title, lines[k].amount, lines[k].vat, k]);
     await insEv(id, requester, 'created', null, 'draft', submitted, null);
@@ -367,7 +307,7 @@ async function main() {
   console.log(`Demo data: 620 requests, ${nb} budget lines.`);
 
   console.log(`Seed done: ${COMPANIES.length} branches, ${(await query('SELECT count(*)::int AS n FROM users'))[0].n} users, ${seq + 1} sample requests.`);
-  console.log(`Demo accounts: admin@mega.vn, ceo@mega.vn, fd@mega.vn, nv.kd1.hcm@mega.vn ...  Password: ${DEMO_PASSWORD}  PIN: ${DEMO_PIN}`);
+  console.log(`Demo accounts: admin@mega.vn, ceo@mega.vn, fd@mega.vn, nv.kd1.mega@mega.vn ...  Password: ${DEMO_PASSWORD}  PIN: ${DEMO_PIN}`);
   await pool.end();
 }
 main().catch((e) => { console.error(e); process.exit(1); });

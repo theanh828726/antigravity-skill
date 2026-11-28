@@ -49,6 +49,7 @@ const VI: Record<string, string> = {
   "Enter a description for every line": "Nhập diễn giải cho từng dòng",
   "Enter a request title": "Nhập tiêu đề đề nghị",
   "Please enter: ": "Vui lòng nhập: ",
+  "This link is invalid or has expired": "Liên kết không hợp lệ hoặc đã hết hạn",
   "Budget exceeded and blocked: ": "Vượt ngân sách và bị chặn: ",
   "Not authorised to view this report": "Bạn không có quyền xem báo cáo này",
   "This request is not awaiting your approval": "Phiếu này không chờ bạn duyệt",

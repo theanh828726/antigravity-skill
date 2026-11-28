@@ -6,10 +6,12 @@ import { one, pool, query } from './db.js';
 type Db = Pick<PoolClient, 'query'>;
 export type TemplateCode =
   | 'approval_request' | 'request_approved' | 'request_to_accounting' | 'request_returned'
-  | 'request_rejected' | 'request_assigned' | 'request_paid';
+  | 'request_rejected' | 'request_assigned' | 'request_paid' | 'sla_reminder' | 'sla_escalation' | 'accounting_reminder';
 
 interface TplDef { code: TemplateCode; name: string; subject_en: string; body_en: string; subject_vi: string; body_vi: string }
 
+const QUICK_EN = '{{#quick_link}}\n\nQuick action with your PIN (no sign-in needed, link works once):\n{{quick_link}}{{/quick_link}}';
+const QUICK_VI = '{{#quick_link}}\n\nXử lý nhanh bằng mã PIN (không cần đăng nhập, liên kết dùng một lần):\n{{quick_link}}{{/quick_link}}';
 const FOOT_EN = '\n\nThis is an automated message from MEGA Payment. Please do not reply.';
 const FOOT_VI = '\n\nĐây là email tự động từ hệ thống MEGA Payment. Vui lòng không trả lời.';
 
@@ -17,9 +19,9 @@ export const DEFAULT_TEMPLATES: TplDef[] = [
   {
     code: 'approval_request', name: 'Approval requested (to next approver)',
     subject_en: '[Action needed] Approve payment request {{code}} – {{amount}}',
-    body_en: 'Dear {{recipient}},\n\n{{requester}} has submitted a payment request that is waiting for your approval.\n\nRequest: {{code}} – {{title}}\nCompany: {{company}}\nAmount: {{amount}}\nYour step: {{step}}\n\nReview and approve here:\n{{link}}' + FOOT_EN,
+    body_en: 'Dear {{recipient}},\n\n{{requester}} has submitted a payment request that is waiting for your approval.\n\nRequest: {{code}} – {{title}}\nCompany: {{company}}\nAmount: {{amount}}\nYour step: {{step}}\n\nReview and approve here:\n{{link}}' + QUICK_EN + FOOT_EN,
     subject_vi: '[Cần xử lý] Duyệt đề nghị thanh toán {{code}} – {{amount}}',
-    body_vi: 'Kính gửi {{recipient}},\n\n{{requester}} đã gửi một đề nghị thanh toán đang chờ anh/chị duyệt.\n\nPhiếu: {{code}} – {{title}}\nCông ty: {{company}}\nSố tiền: {{amount}}\nBước của anh/chị: {{step}}\n\nXem và duyệt tại:\n{{link}}' + FOOT_VI,
+    body_vi: 'Kính gửi {{recipient}},\n\n{{requester}} đã gửi một đề nghị thanh toán đang chờ anh/chị duyệt.\n\nPhiếu: {{code}} – {{title}}\nCông ty: {{company}}\nSố tiền: {{amount}}\nBước của anh/chị: {{step}}\n\nXem và duyệt tại:\n{{link}}' + QUICK_VI + FOOT_VI,
   },
   {
     code: 'request_approved', name: 'Request fully approved (to requester)',
@@ -63,6 +65,27 @@ export const DEFAULT_TEMPLATES: TplDef[] = [
     subject_vi: 'Đề nghị thanh toán {{code}} đã được chi',
     body_vi: 'Kính gửi {{recipient}},\n\nKế toán đã hoàn tất thanh toán {{code}} – {{title}} ({{amount}}).\nSố chứng từ: {{voucher}}\n\nChi tiết:\n{{link}}' + FOOT_VI,
   },
+  {
+    code: 'sla_reminder', name: 'Reminder: approval overdue (to approver)',
+    subject_en: '[Reminder] {{code}} has been waiting {{waiting}} for your approval',
+    body_en: 'Dear {{recipient}},\n\nPayment request {{code}} – {{title}} from {{requester}} ({{amount}}) has been waiting {{waiting}} at your step ({{step}}).\n\nPlease review it:\n{{link}}' + QUICK_EN + FOOT_EN,
+    subject_vi: '[Nhắc] Phiếu {{code}} đã chờ anh/chị duyệt {{waiting}}',
+    body_vi: 'Kính gửi {{recipient}},\n\nĐề nghị thanh toán {{code}} – {{title}} của {{requester}} ({{amount}}) đã chờ {{waiting}} ở bước của anh/chị ({{step}}).\n\nVui lòng xem xét:\n{{link}}' + QUICK_VI + FOOT_VI,
+  },
+  {
+    code: 'sla_escalation', name: 'Escalation: approval overdue (to the next level)',
+    subject_en: '[Escalation] {{code}} is stuck at "{{stage}}" for {{waiting}}',
+    body_en: 'Dear {{recipient}},\n\nPayment request {{code}} – {{title}} from {{requester}} ({{company}}, {{amount}}) has been waiting {{waiting}} for "{{stage}}" and is overdue.\n\nFor your information or follow-up:\n{{link}}' + FOOT_EN,
+    subject_vi: '[Báo cáo chậm] Phiếu {{code}} kẹt ở "{{stage}}" đã {{waiting}}',
+    body_vi: 'Kính gửi {{recipient}},\n\nĐề nghị thanh toán {{code}} – {{title}} của {{requester}} ({{company}}, {{amount}}) đã chờ "{{stage}}" {{waiting}} và đang quá hạn.\n\nĐể anh/chị nắm thông tin hoặc đôn đốc:\n{{link}}' + FOOT_VI,
+  },
+  {
+    code: 'accounting_reminder', name: 'Reminder: approved request not yet paid (to accounting)',
+    subject_en: '[Reminder] {{code}} approved {{waiting}} ago and not paid yet – {{amount}}',
+    body_en: 'Dear {{recipient}},\n\nPayment request {{code}} – {{title}} from {{requester}} ({{company}}) was approved {{waiting}} ago and is still waiting for payment.\nAmount: {{amount}}\n\nOpen it here:\n{{link}}' + FOOT_EN,
+    subject_vi: '[Nhắc] Phiếu {{code}} đã duyệt {{waiting}} nhưng chưa chi – {{amount}}',
+    body_vi: 'Kính gửi {{recipient}},\n\nĐề nghị thanh toán {{code}} – {{title}} của {{requester}} ({{company}}) đã được duyệt {{waiting}} trước và vẫn chờ chi.\nSố tiền: {{amount}}\n\nMở phiếu tại:\n{{link}}' + FOOT_VI,
+  },
 ];
 
 export async function ensureEmailTemplates() {
@@ -78,7 +101,9 @@ export async function ensureEmailTemplates() {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 export function fill(tpl: string, vars: Record<string, string>) {
-  return tpl.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => vars[k] ?? '');
+  // {{#name}}...{{/name}} blocks are kept only when the variable is not empty
+  const withSections = tpl.replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, k, inner) => (vars[k] ? inner : ''));
+  return withSections.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => vars[k] ?? '');
 }
 
 export function toHtml(text: string) {
@@ -103,13 +128,23 @@ export async function enqueueEmail(db: Db, userId: number, code: TemplateCode, r
   const t = (await db.query('SELECT * FROM email_templates WHERE code=$1', [code])).rows[0];
   if (!t) return;
   const lang: 'en' | 'vi' = u.lang === 'vi' ? 'vi' : 'en';
-  const all = { ...vars, recipient: u.full_name.replace(/\s*\(.*\)/, '') };
-  const subject = fill(t[`subject_${lang}`], all);
-  const body = fill(t[`body_${lang}`], all);
+  const all: Record<string, string> = { ...vars, recipient: u.full_name.replace(/\s*\(.*\)/, '') };
+  let tpl: string = t[`body_${lang}`];
+  // Templates edited before quick-approve existed: add the quick link block automatically
+  if (all.quick_link && !tpl.includes('quick_link')) tpl += lang === 'vi' ? QUICK_VI : QUICK_EN;
+  let subject = fill(t[`subject_${lang}`], all);
+  let body = fill(tpl, all);
+  let to = u.email;
+  if (config.mailRedirectTo) {
+    // Trial mode: deliver everything to one mailbox and show who it was meant for
+    to = config.mailRedirectTo;
+    subject = `[TRIAL → ${u.email}] ${subject}`;
+    body = `(Trial mode: this message was addressed to ${u.full_name} <${u.email}>)\n\n${body}`;
+  }
   await db.query(
     `INSERT INTO email_logs (request_id, user_id, to_email, lang, template_code, subject, body, status)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-    [requestId, u.id, u.email, lang, code, subject, body, config.smtp.host ? 'queued' : 'logged'],
+    [requestId, u.id, to, lang, code, subject, body, config.smtp.host ? 'queued' : 'logged'],
   );
 }
 

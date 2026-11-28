@@ -6,11 +6,11 @@ const BASE = process.env.WEB_URL ?? 'http://localhost:5173';
   const stamp = Date.now();
   const csv = [
     'email;full_name;position;company;department;roles;lang;password',
-    `import.a.${stamp}@mega.vn;Nguyễn Import A;NV;HCM;KD;requester;vi;`,
-    `import.b.${stamp}@mega.vn;Trần Import B;TP;HCM;KD;approver;en;`,
-    'not-an-email;Lỗi Một;NV;HCM;KD;requester;en;',
-    `import.c.${stamp}@mega.vn;Lỗi Hai;ZZZ;HCM;KD;requester;en;`,
-    `import.d.${stamp}@mega.vn;Lỗi Ba;NV;HCM;KD;boss;en;`,
+    `import.a.${stamp}@mega.vn;Nguyễn Import A;NV;MEGA;KD;requester;vi;`,
+    `import.b.${stamp}@mega.vn;Trần Import B;TP;MEGA;KD;approver;en;`,
+    'not-an-email;Lỗi Một;NV;MEGA;KD;requester;en;',
+    `import.c.${stamp}@mega.vn;Lỗi Hai;ZZZ;MEGA;KD;requester;en;`,
+    `import.d.${stamp}@mega.vn;Lỗi Ba;NV;MEGA;KD;boss;en;`,
   ].join('\n');
   const file = path.join(os.tmpdir(), `users-${stamp}.csv`); fs.writeFileSync(file, '﻿' + csv);
   const browser = await chromium.launch();

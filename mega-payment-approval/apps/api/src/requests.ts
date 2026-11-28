@@ -100,7 +100,7 @@ export async function loadFull(id: number, user?: AuthUser) {
             c.name AS company_name, c.name_vi AS company_name_vi, c.code AS company_code,
             d.name AS department_name, d.name_vi AS department_name_vi, t.name AS template_name, t.name_vi AS template_name_vi,
             t.description AS template_description, t.description_vi AS template_description_vi, t.fields AS template_fields,
-            t.require_attachment, a.full_name AS accountant_name, pb.full_name AS paid_by_name, COALESCE(rp.level,0) AS requester_level
+            t.require_attachment, t.code AS template_code, c.address AS company_address, a.full_name AS accountant_name, pb.full_name AS paid_by_name, COALESCE(rp.level,0) AS requester_level
        FROM payment_requests pr
        JOIN users u ON u.id=pr.requester_id
        LEFT JOIN positions rp ON rp.id=u.position_id
