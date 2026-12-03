@@ -517,8 +517,8 @@ function saveApiKey() {
     showToast('Vui lòng nhập API key mới', 'error');
     return;
   }
-  if (!val.startsWith('AIza')) {
-    showToast('API key không hợp lệ (phải bắt đầu bằng AIza)', 'error');
+  if (val.length < 10) {
+    showToast('API key không hợp lệ (quá ngắn)', 'error');
     return;
   }
   localStorage.setItem('gemini_api_key', val);
@@ -531,7 +531,7 @@ function saveApiKey() {
 function loadApiKeyStatus() {
   const key = localStorage.getItem('gemini_api_key');
   const statusEl = document.getElementById('apiStatus');
-  if (key && key.startsWith('AIza')) {
+  if (key && key.length >= 10) {
     statusEl.textContent = '✅ API key đã được cài đặt';
     statusEl.className = 'settings-status ok';
   } else {
