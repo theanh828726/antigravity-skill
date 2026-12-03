@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trợ lý AI Soạn Thảo</title>
+  <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1.1/hosted/office.js"></script>
+  <style>
+    :root {
+      --primary: #0a7c6a;
+      --primary-dark: #065a4b;
+      --primary-light: #e4f4f1;
+      --accent: #f5a623;
+      --accent-light: #fff8e6;
+      --danger: #e74c3c;
+      --danger-light: #fdf0ef;
+      --success: #27ae60;
+      --success-light: #eafaf1;
+      --bg: #f0f2f5;
+      --white: #ffffff;
+      --border: #d4d9de;
+      --text: #2c3e50;
+      --text-mid: #546e7a;
+      --text-light: #90a4ae;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+      --shadow: 0 2px 8px rgba(0,0,0,0.12);
+      --radius: 6px;
+      --radius-sm: 4px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: var(--primary);
+      color: white;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .header-icon { font-size: 18px; }
+    .header-title { font-size: 14px; font-weight: 600; flex: 1; }
+    .header-btn {
+      background: rgba(255,255,255,0.15);
+      border: none;
+      color: white;
+      cursor: pointer;
+      padding: 4px 7px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+    .header-btn:hover { background: rgba(255,255,255,0.25); }
+
+    /* ── Settings Panel ── */
+    .settings-panel {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 12px;
+      flex-shrink: 0;
+    }
+    .settings-panel.hidden { display: none; }
+    .settings-title {
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 8px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .settings-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .settings-row label { font-size: 12px; color: var(--text-mid); min-width: 80px; }
+    .settings-row input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    .settings-row input:focus { border-color: var(--primary); }
+    .settings-status {
+      font-size: 11px;
+      padding: 2px 0;
+    }
+    .settings-status.ok { color: var(--success); }
+    .settings-status.err { color: var(--danger); }
+    .settings-hint {
+      font-size: 11px;
+      color: var(--text-light);
+      margin-top: 4px;
+    }
+    .settings-hint a { color: var(--primary); }
+
+    /* ── Tab Nav ── */
+    .tab-nav {
+      display: flex;
+      background: var(--white);
+      border-bottom: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      flex: 1;
+      border: none;
+      background: none;
+      padding: 9px 4px;
+      font-size: 11px;
+      color: var(--text-mid);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.2s;
+    }
+    .tab-btn .tab-icon { font-size: 16px; }
+    .tab-btn:hover { color: var(--primary); background: var(--primary-light); }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* ── Main Content ── */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    /* ── Tab Content ── */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Section ── */
+    .section {
+      background: var(--white);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-mid);
+      margin-bottom: 8px;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: none;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-secondary {
+      background: var(--white);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+    .btn-secondary:hover:not(:disabled) { background: var(--primary-light); }
+    .btn-accent { background: var(--accent); color: white; }
+    .btn-accent:hover:not(:disabled) { background: #e09516; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+    .btn-block { width: 100%; justify-content: center; margin-bottom: 6px; }
+    .btn-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+
+    /* ── Textarea & Input ── */
+    textarea, input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      font-size: 12px;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+      color: var(--text);
+      background: var(--white);
+    }
+    textarea:focus, input[type="text"]:focus { border-color: var(--primary); }
+    textarea { min-height: 80px; }
+
+    /* ── Select ── */
+    select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      font-size: 12px;
+      outline: none;
+      background: var(--white);
+      color: var(--text);
+      cursor: pointer;
+    }
+    select:focus { border-color: var(--primary); }
+
+    /* ── Result Box ── */
+    .result-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      font-size: 12px;
+      line-height: 1.6;
+      min-height: 60px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text);
+    }
+    .result-box.empty {
+      color: var(--text-light);
+      font-style: italic;
+    }
+    .result-box.error {
+      background: var(--danger-light);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    /* ── Utility Grid ── */
+    .util-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .util-btn {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 8px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+    .util-btn:hover { border-color: var(--primary); background: var(--primary-light); }
+    .util-btn .util-icon { font-size: 20px; display: block; margin-bottom: 4px; }
+    .util-btn .util-label { font-size: 11px; font-weight: 500; color: var(--text); }
+    .util-btn .util-desc { font-size: 10px; color: var(--text-light); margin-top: 2px; }
+
+    /* ── Filter Bar ── */
+    .filter-bar { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
+    .filter-btn {
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--white);
+      font-size: 11px;
+      cursor: pointer;
+      color: var(--text-mid);
+      transition: all 0.2s;
+    }
+    .filter-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .filter-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: white;
+      font-weight: 600;
+    }
+
+    /* ── Search Box ── */
+    .search-box {
+      position: relative;
+      margin-bottom: 8px;
+    }
+    .search-box input {
+      padding-right: 30px;
+      border-radius: 20px;
+    }
+    .search-box .search-icon {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-light);
+      font-size: 13px;
+    }
+
+    /* ── Template Card ── */
+    .template-list { display: flex; flex-direction: column; gap: 6px; }
+    .template-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      transition: all 0.2s;
+    }
+    .template-card:hover { border-color: var(--primary); box-shadow: var(--shadow-sm); }
+    .template-card-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .template-icon { font-size: 16px; flex-shrink: 0; }
+    .template-info { flex: 1; min-width: 0; }
+    .template-name {
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .template-desc {
+      font-size: 11px;
+      color: var(--text-light);
+      margin-top: 1px;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .template-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .badge-nd30 { background: #e3f2fd; color: #1565c0; }
+    .badge-dang { background: #fce4ec; color: #c62828; }
+    .template-actions { display: flex; gap: 4px; margin-top: 6px; }
+
+    /* ── Preview Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.visible { display: flex; }
+    .modal {
+      background: var(--white);
+      border-radius: var(--radius);
+      width: 100%;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    }
+    .modal-header {
+      padding: 10px 12px;
+      background: var(--primary);
+      color: white;
+      border-radius: var(--radius) var(--radius) 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h3 { font-size: 13px; }
+    .modal-close {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 18px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+    }
+    .modal-preview {
+      font-family: 'Times New Roman', serif;
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      color: var(--text);
+    }
+    .modal-footer {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    /* ── Loading ── */
+    .loading {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      color: var(--text-mid);
+      font-size: 12px;
+    }
+    .loading.visible { display: flex; }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: var(--text);
+      color: white;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      z-index: 200;
+      transition: transform 0.3s ease;
+      white-space: nowrap;
+    }
+    .toast.visible { transform: translateX(-50%) translateY(0); }
+    .toast.success { background: var(--success); }
+    .toast.error { background: var(--danger); }
+
+    /* ── Char counter ── */
+    .char-count { font-size: 11px; color: var(--text-light); text-align: right; margin-top: 2px; }
+
+    /* ── Info box ── */
+    .info-box {
+      background: var(--primary-light);
+      border: 1px solid #b2dfdb;
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--primary-dark);
+      margin-bottom: 8px;
+    }
+    .info-box .info-title { font-weight: 600; margin-bottom: 2px; }
+
+    .label { font-size: 11px; color: var(--text-mid); margin-bottom: 4px; font-weight: 500; }
+    .mb6 { margin-bottom: 6px; }
+    .mt8 { margin-top: 8px; }
+    .gap4 { display: flex; gap: 4px; }
+    .hidden { display: none !important; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-light); }
+  </style>
+</head>
+<body>
+
+<!-- ══════════ HEADER ══════════ -->
+<div class="header">
+  <span class="header-icon">🤖</span>
+  <span class="header-title">Trợ lý AI Soạn Thảo</span>
+  <button class="header-btn" title="Cài đặt API" onclick="toggleSettings()">⚙️</button>
+</div>
+
+<!-- ══════════ SETTINGS PANEL ══════════ -->
+<div id="settingsPanel" class="settings-panel hidden">
+  <div class="settings-title">🔑 Cài đặt Gemini API</div>
+  <div class="settings-row">
+    <label>API Key:</label>
+    <input type="password" id="apiKeyInput" placeholder="AIza...">
+    <button class="btn btn-primary btn-sm" onclick="saveApiKey()">Lưu</button>
+  </div>
+  <div id="apiStatus" class="settings-status"></div>
+  <div class="settings-hint">
+    Lấy miễn phí tại: <a href="#" onclick="showToast('Truy cập aistudio.google.com để lấy API key')">aistudio.google.com</a>
+    &nbsp;|&nbsp; Quota: 1.500 req/ngày
+  </div>
+</div>
+
+<!-- ══════════ TAB NAV ══════════ -->
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('soatLoi')">
+    <span class="tab-icon">🔍</span>
+    <span>Soát lỗi</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('vietLai')">
+    <span class="tab-icon">✏️</span>
+    <span>Viết lại</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('tienIch')">
+    <span class="tab-icon">🛠️</span>
+    <span>Tiện ích</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('khoMau')">
+    <span class="tab-icon">📋</span>
+    <span>Kho mẫu</span>
+  </button>
+</div>
+
+<!-- ══════════ MAIN ══════════ -->
+<div class="main">
+
+  <!-- ── TAB: SOÁT LỖI ── -->
+  <div id="tab-soatLoi" class="tab-content active">
+    <div class="section">
+      <div class="info-box">
+        <div class="info-title">📌 Hướng dẫn</div>
+        Chọn văn bản trong Word → nhấn "Lấy văn bản" → nhấn "Kiểm tra"
+      </div>
+      <div class="label">Văn bản cần kiểm tra:</div>
+      <textarea id="soatLoiInput" placeholder="Chọn văn bản trong Word rồi nhấn nút bên dưới..." rows="4"></textarea>
+      <div class="char-count"><span id="soatLoiCount">0</span> ký tự</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="getSelectedText('soatLoiInput', 'soatLoiCount')">📥 Lấy văn bản</button>
+        <button class="btn btn-primary" onclick="doSoatLoi()">🔍 Kiểm tra ngay</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Kết quả kiểm tra</div>
+      <div class="loading" id="soatLoiLoading">
+        <div class="spinner"></div> Đang phân tích với Gemini AI...
+      </div>
+      <div class="result-box empty" id="soatLoiResult">Kết quả sẽ hiển thị ở đây</div>
+      <div class="btn-row hidden" id="soatLoiActions">
+        <button class="btn btn-accent btn-sm" onclick="copyResult('soatLoiResult')">📋 Sao chép</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB: VIẾT LẠI ── -->
+  <div id="tab-vietLai" class="tab-content">
+    <div class="section">
+      <div class="info-box">
+        <div class="info-title">📌 Hướng dẫn</div>
+        Chọn văn bản → chọn phong cách → nhấn "Viết lại" → chèn vào Word
+      </div>
+      <div class="label">Văn bản gốc:</div>
+      <textarea id="vietLaiInput" placeholder="Chọn văn bản trong Word rồi nhấn nút bên dưới..." rows="4"></textarea>
+      <div class="char-count"><span id="vietLaiCount">0</span> ký tự</div>
+      <div class="label mt8">Phong cách viết lại:</div>
+      <select id="vietLaiStyle" class="mb6">
+        <option value="trang-trong">Trang trọng (Hành chính NĐ30)</option>
+        <option value="suc-tich">Súc tích (Ngắn gọn, rõ ràng)</option>
+        <option value="hoc-thuat">Học thuật (Báo cáo, nghiên cứu)</option>
+        <option value="cai-thien">Cải thiện (Sửa lỗi, giữ ý)</option>
+      </select>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="getSelectedText('vietLaiInput', 'vietLaiCount')">📥 Lấy văn bản</button>
+        <button class="btn btn-primary" onclick="doVietLai()">✏️ Viết lại</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Văn bản đã viết lại</div>
+      <div class="loading" id="vietLaiLoading">
+        <div class="spinner"></div> Đang viết lại với Gemini AI...
+      </div>
+      <div class="result-box empty" id="vietLaiResult">Văn bản viết lại sẽ hiển thị ở đây</div>
+      <div class="btn-row hidden" id="vietLaiActions">
+        <button class="btn btn-primary btn-sm" onclick="insertToWord('vietLaiResult')">➕ Chèn vào Word</button>
+        <button class="btn btn-secondary btn-sm" onclick="replaceInWord('vietLaiResult')">🔄 Thay thế văn bản gốc</button>
+        <button class="btn btn-accent btn-sm" onclick="copyResult('vietLaiResult')">📋 Sao chép</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB: TIỆN ÍCH ── -->
+  <div id="tab-tienIch" class="tab-content">
+    <div class="section">
+      <div class="label">Chọn văn bản trong Word rồi nhấn tính năng:</div>
+      <div class="util-grid">
+        <button class="util-btn" onclick="doUtility('tomTat')">
+          <span class="util-icon">📝</span>
+          <span class="util-label">Tóm tắt</span>
+          <span class="util-desc">Rút gọn ý chính</span>
+        </button>
+        <button class="util-btn" onclick="doUtility('giaThich')">
+          <span class="util-icon">💡</span>
+          <span class="util-label">Giải thích</span>
+          <span class="util-desc">Giải thích thuật ngữ</span>
+        </button>
+        <button class="util-btn" onclick="doUtility('dichAV')">
+          <span class="util-icon">🌐</span>
+          <span class="util-label">Dịch Anh-Việt</span>
+          <span class="util-desc">Dịch song ngữ</span>
+        </button>
+        <button class="util-btn" onclick="doUtility('canCu')">
+          <span class="util-icon">⚖️</span>
+          <span class="util-label">Căn cứ pháp lý</span>
+          <span class="util-desc">Tìm văn bản pháp quy</span>
+        </button>
+        <button class="util-btn" onclick="doUtility('gopY')">
+          <span class="util-icon">💬</span>
+          <span class="util-label">Góp ý nội dung</span>
+          <span class="util-desc">Nhận xét, cải thiện</span>
+        </button>
+        <button class="util-btn" onclick="doWordCount()">
+          <span class="util-icon">🔢</span>
+          <span class="util-label">Đếm từ</span>
+          <span class="util-desc">Thống kê văn bản</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Kết quả</div>
+      <div class="loading" id="tienIchLoading">
+        <div class="spinner"></div> Đang xử lý...
+      </div>
+      <div class="result-box empty" id="tienIchResult">Chọn tính năng bên trên để bắt đầu</div>
+      <div class="btn-row hidden" id="tienIchActions">
+        <button class="btn btn-primary btn-sm" onclick="insertToWord('tienIchResult')">➕ Chèn vào Word</button>
+        <button class="btn btn-accent btn-sm" onclick="copyResult('tienIchResult')">📋 Sao chép</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB: KHO MẪU ── -->
+  <div id="tab-khoMau" class="tab-content">
+    <div class="filter-bar" id="filterBar">
+      <button class="filter-btn active" onclick="filterTemplates('all')">Tất cả</button>
+      <button class="filter-btn" onclick="filterTemplates('nd30')">📄 NĐ30</button>
+      <button class="filter-btn" onclick="filterTemplates('dang')">🔴 Đảng HĐ05</button>
+    </div>
+    <div class="search-box">
+      <input type="text" id="templateSearch" placeholder="Tìm kiếm mẫu văn bản..." oninput="searchTemplates()">
+      <span class="search-icon">🔍</span>
+    </div>
+    <div class="template-list" id="templateList">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ══════════ PREVIEW MODAL ══════════ -->
+<div id="previewModal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="previewTitle">Xem trước mẫu</h3>
+      <button class="modal-close" onclick="closePreview()">✕</button>
+    </div>
+    <div class="modal-body">
+      <pre class="modal-preview" id="previewContent"></pre>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closePreview()">Đóng</button>
+      <button class="btn btn-primary" id="previewInsertBtn" onclick="insertPreviewTemplate()">➕ Chèn vào Word</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ TOAST ══════════ -->
+<div id="toast" class="toast"></div>
+
+<script src="js/taskpane.js"></script>
+</body>
+</html>
