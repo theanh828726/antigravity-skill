@@ -18,8 +18,7 @@
     </Sets>
   </Requirements>
   <DefaultSettings>
-    <!-- Thay localhost:3000 bằng URL thật khi deploy (GitHub Pages, Vercel...) -->
-    <SourceLocation DefaultValue="https://localhost:3000/taskpane.html"/>
+    <SourceLocation DefaultValue="https://theanh828726.github.io/antigravity-skill/word-addin/taskpane.html"/>
   </DefaultSettings>
   <Permissions>ReadWriteDocument</Permissions>
 </OfficeApp>
