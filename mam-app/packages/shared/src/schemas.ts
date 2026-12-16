@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Thông báo lỗi mặc định bằng tiếng Việt
+z.config(z.locales.vi());
+
 const uuid = z.uuid();
 const isoTime = z.iso.datetime({ offset: true });
 const date = z.iso.date();
@@ -35,12 +38,12 @@ const logBase = {
   note: nullableText(500),
   ...serverFields,
 };
-const ml = z.number().int().min(0).max(1000);
+const ml = z.number().int().min(0, 'Số ml không được âm').max(1000, 'Số ml quá lớn');
 const secs = z.number().int().min(0).max(4 * 3600);
 
 export const CareLogSchema = z
   .discriminatedUnion('type', [
-    z.object({ ...logBase, type: z.literal('bottle'), data: z.object({ ml: ml.min(1, 'Số ml phải lớn hơn 0'), milk: z.enum(['formula', 'breastmilk']) }) }),
+    z.object({ ...logBase, type: z.literal('bottle'), data: z.object({ ml: z.number().int().min(1, 'Số ml phải lớn hơn 0').max(1000, 'Số ml quá lớn'), milk: z.enum(['formula', 'breastmilk']) }) }),
     z.object({ ...logBase, type: z.literal('breast'), data: z.object({ left_sec: secs, right_sec: secs, last_side: z.enum(['left', 'right']).nullable().default(null) }) }),
     z.object({ ...logBase, type: z.literal('sleep'), data: z.object({}) }),
     z.object({ ...logBase, type: z.literal('diaper'), data: z.object({ wet: z.boolean(), dirty: z.boolean() }).refine((d) => d.wet || d.dirty, 'Chọn ướt hoặc bẩn') }),
