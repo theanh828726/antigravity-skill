@@ -49,7 +49,7 @@ export function ChildForm({ familyId, initial, submitLabel, onSubmit }: { family
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <Field label="Tên hoặc tên ở nhà của bé">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Ví dụ: Bin" required />}</Field>
-      <Field label="Ngày sinh" hint="Dùng để tính tuổi và lịch tiêm chủng.">
+      <Field label="Ngày sinh" hint="Dùng để tính tuổi của bé và chia mốc tuổi trong sổ tiêm.">
         {(id) => <Input id={id} type="date" value={birth} max={localDate()} onChange={(e) => setBirth(e.target.value)} required />}
       </Field>
       <div>

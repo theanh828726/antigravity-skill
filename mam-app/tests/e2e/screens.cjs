@@ -68,6 +68,18 @@ module.exports = async function screens(browser) {
     await page.getByText('Đã tiêm 3 mũi').waitFor();
   });
 
+  await step('Mở form Sửa thông tin bé', async () => {
+    await page.goto(`${BASE}/gia-dinh`);
+    await page.getByRole('button', { name: /Bin.*sinh/ }).click();
+    const dlg = page.getByRole('dialog', { name: /Sửa thông tin Bin/ });
+    await dlg.waitFor();
+    expect(await dlg.getByLabel('Ngày sinh').inputValue() !== '', 'ngày sinh đã điền sẵn');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(OUT, 'sua-thong-tin-be-light.png') });
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'hidden' });
+  });
+
   for (const mode of ['light', 'night']) {
     await step(`Chụp ${PAGES.length} màn hình (${mode === 'light' ? 'sáng' : 'đêm'})`, async () => {
       await page.evaluate((m) => localStorage.setItem('mam:theme', m), mode);
