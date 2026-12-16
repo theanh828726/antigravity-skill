@@ -1,0 +1,103 @@
+// Luồng chính: hai người dùng (Bố/Mẹ + Người chăm) cùng một gia đình
+const { BASE, expect, newUser, register, setupParent, uniq, step } = require('./lib.cjs');
+
+module.exports = async function flows(browser) {
+  const A = await newUser(browser);
+  const B = await newUser(browser);
+  let invite;
+
+  await step('Bố/Mẹ đăng ký, tạo gia đình, thêm bé, tạo lời mời', async () => {
+    invite = await setupParent(A.page, { email: uniq('me') });
+    expect(invite.includes('/moi/'), 'có liên kết mời');
+  });
+
+  await step('Người chăm mở lời mời, tạo tài khoản và tham gia', async () => {
+    const path = new URL(invite).pathname;
+    await B.page.goto(`${BASE}${path}`);
+    await B.page.getByText('Người chăm — ghi nhật ký').waitFor();
+    await B.page.getByRole('link', { name: 'Tạo tài khoản để tham gia' }).click();
+    await register(B.page, 'Bà nội', uniq('ba'), path);
+    await B.page.getByRole('button', { name: 'Tham gia gia đình' }).click();
+    await B.page.getByText('Nhịp hôm nay').waitFor();
+  });
+
+  await step('Bố/Mẹ ghi bú bình 120 ml → Người chăm thấy ngay (đồng bộ)', async () => {
+    await A.page.getByRole('button', { name: 'Bú bình' }).first().click();
+    await A.page.getByRole('button', { name: '120 ml' }).click();
+    await A.page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await B.page.getByText('120 ml sữa công thức').waitFor({ timeout: 15000 });
+  });
+
+  await step('Người chăm không sửa được bản ghi của người khác', async () => {
+    const editBtn = B.page.getByRole('button', { name: /^Sửa Bú bình/ });
+    expect((await editBtn.count()) === 0, 'không có nút sửa bản ghi của Bố/Mẹ');
+  });
+
+  await step('Bố/Mẹ tạo việc Thay tã giao cho Bà nội', async () => {
+    await A.page.goto(`${BASE}/cung-cham`);
+    await A.page.getByRole('button', { name: 'Thêm việc' }).first().click();
+    await A.page.getByRole('dialog').getByRole('radio', { name: 'Thay tã' }).click();
+    await A.page.getByLabel('Giờ').fill('23:30');
+    await A.page.getByLabel('Giao cho').selectOption({ label: 'Bà nội' });
+    await A.page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await A.page.getByText('Bà nội', { exact: false }).first().waitFor();
+  });
+
+  await step('Người chăm thấy việc, không có nút Thêm việc, bấm Đã làm', async () => {
+    await B.page.goto(`${BASE}/cung-cham`);
+    await B.page.getByRole('button', { name: /Đã làm: Thay tã/ }).waitFor({ timeout: 15000 });
+    expect((await B.page.getByRole('button', { name: 'Thêm việc' }).count()) === 0, 'Người chăm không thấy nút Thêm việc');
+    await B.page.getByRole('button', { name: /Đã làm: Thay tã/ }).click();
+    await B.page.getByRole('dialog', { name: 'Ghi thay tã' }).waitFor();
+    await B.page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await B.page.getByText('1/1 việc đã xong').waitFor();
+  });
+
+  await step('Bố/Mẹ thấy việc đã được Bà nội làm', async () => {
+    await A.page.getByText('1/1 việc đã xong').waitFor({ timeout: 15000 });
+  });
+
+  await step('Bố/Mẹ ghi mũi Viêm gan B sơ sinh; Người chăm chỉ xem', async () => {
+    await A.page.goto(`${BASE}/tiem-chung`);
+    await A.page.getByRole('button', { name: /Viêm gan B sơ sinh/ }).click();
+    const dlg = A.page.getByRole('dialog');
+    await dlg.getByRole('radio', { name: 'Đã tiêm' }).click();
+    await dlg.getByLabel('Ngày tiêm').fill('2026-10-12');
+    await dlg.getByLabel('Nơi tiêm').fill('Bệnh viện Từ Dũ');
+    await A.page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await A.page.getByText('Đã tiêm 1/').waitFor();
+    await B.page.goto(`${BASE}/tiem-chung`);
+    await B.page.getByText('Đã tiêm 1/').waitFor({ timeout: 15000 });
+    await B.page.getByRole('button', { name: /Viêm gan B sơ sinh/ }).click();
+    await B.page.getByText('Chỉ Bố/Mẹ được ghi hoặc sửa lịch tiêm.').waitFor();
+    await B.page.getByText('Bệnh viện Từ Dũ').waitFor();
+    await B.page.keyboard.press('Escape');
+  });
+
+  await step('Xoá bản ghi rồi Hoàn tác', async () => {
+    await A.page.goto(`${BASE}/lich-su`);
+    await A.page.getByRole('button', { name: /^Sửa Bú bình/ }).click();
+    await A.page.getByRole('button', { name: 'Xoá bản ghi này' }).click();
+    await A.page.getByRole('button', { name: 'Hoàn tác' }).click();
+    await A.page.getByText('120 ml sữa công thức').waitFor();
+  });
+
+  await step('Bấm giờ giấc ngủ → Bé dậy lưu giấc ngủ', async () => {
+    await A.page.goto(`${BASE}/`);
+    await A.page.getByRole('button', { name: 'Giấc ngủ' }).first().click();
+    await A.page.getByRole('button', { name: 'Bắt đầu ngủ' }).click();
+    await A.page.getByText('Bin đang ngủ').waitFor();
+    await A.page.getByRole('button', { name: 'Bé dậy' }).click();
+    await A.page.getByText('Đã lưu giấc ngủ').waitFor();
+  });
+
+  await step('Đường dẫn lạ hiện trang 404 tiếng Việt', async () => {
+    await A.page.goto(`${BASE}/khong-ton-tai`);
+    await A.page.getByText('Không tìm thấy trang').waitFor();
+  });
+
+  expect(A.errors.length === 0, `console Bố/Mẹ sạch: ${A.errors.join(' | ')}`);
+  expect(B.errors.length === 0, `console Người chăm sạch: ${B.errors.join(' | ')}`);
+  await A.ctx.close();
+  await B.ctx.close();
+};

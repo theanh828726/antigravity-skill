@@ -1,0 +1,56 @@
+# Mầm — chạy trên 1 VPS: Postgres + ứng dụng + Caddy (HTTPS tự động)
+# Dùng: cd deploy && cp .env.example .env && (sửa .env) && docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mam
+      POSTGRES_DB: mam
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong deploy/.env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mam -d mam']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://mam:${POSTGRES_PASSWORD}@db:5432/mam
+      WEB_URL: https://${DOMAIN:?Đặt DOMAIN trong deploy/.env}
+      APP_TIMEZONE: Asia/Ho_Chi_Minh
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?Chạy npm run vapid -w apps/api rồi điền vào deploy/.env}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?Thiếu VAPID_PRIVATE_KEY}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
+    expose:
+      - '4100'
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

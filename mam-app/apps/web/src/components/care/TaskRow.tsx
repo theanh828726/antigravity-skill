@@ -41,7 +41,7 @@ export function TaskRow({ task, onDone, onEdit, compact }: { task: CareTask; onD
       <span className={cx('tabular w-12 shrink-0 text-[15px] font-semibold', done && 'text-muted')}>{task.time}</span>
       <TypeIcon type={task.type} size={17} />
       <span className="min-w-0 flex-1">
-        <span className={cx('block truncate font-medium', done && 'text-muted line-through decoration-1')}>{task.title}</span>
+        <span className={cx('line-clamp-2 block font-medium leading-snug', done && 'text-muted line-through decoration-1')}>{task.title}</span>
         <span className="flex items-center gap-1.5 text-sm text-muted">
           {done ? (
             <>

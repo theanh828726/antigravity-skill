@@ -84,7 +84,15 @@ export async function buildApp() {
 
   // Bản build web (production): API phục vụ luôn PWA
   if (config.webDist && fs.existsSync(config.webDist)) {
-    await app.register(fastifyStatic, { root: path.resolve(config.webDist), wildcard: false, maxAge: '1h' });
+    await app.register(fastifyStatic, {
+      root: path.resolve(config.webDist),
+      wildcard: false,
+      cacheControl: false,
+      // file có hash trong /assets cache lâu; index.html, sw.js, manifest luôn kiểm tra bản mới
+      setHeaders: (res, filePath) => {
+        res.header('Cache-Control', filePath.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ code: 'not_found', message_vi: 'Không tìm thấy' });
       return reply.header('Cache-Control', 'no-cache').sendFile('index.html');
