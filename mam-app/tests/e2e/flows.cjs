@@ -96,6 +96,29 @@ module.exports = async function flows(browser) {
     await B.page.keyboard.press('Escape');
   });
 
+  await step('Bố/Mẹ ghi nhóm máu, chiều dài lúc sinh, dị ứng → Người chăm thấy cảnh báo dị ứng', async () => {
+    await A.page.goto(`${BASE}/gia-dinh`);
+    await A.page.getByRole('button', { name: /Bin.*sinh/ }).click();
+    const dlg = A.page.getByRole('dialog', { name: /Sửa thông tin Bin/ });
+    await dlg.getByLabel('Chiều dài lúc sinh (cm)').fill('49,5');
+    await dlg.getByLabel('Nhóm máu').selectOption({ label: 'O Rh+' });
+    await dlg.getByLabel('Dị ứng').fill('Đạm sữa bò');
+    await dlg.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await dlg.waitFor({ state: 'hidden' });
+    await A.page.getByText(/nhóm\smáu\sO\sRh\+/).waitFor();
+    await A.page.getByText('Dị ứng: Đạm sữa bò').waitFor();
+    // mở lại: giá trị được giữ đúng
+    await A.page.getByRole('button', { name: /Bin.*sinh/ }).click();
+    expect((await dlg.getByLabel('Chiều dài lúc sinh (cm)').inputValue()) === '49,5', 'chiều dài giữ 49,5');
+    expect((await dlg.getByLabel('Nhóm máu').inputValue()) === 'O+', 'nhóm máu giữ O+');
+    await dlg.getByLabel('Chiều dài lúc sinh (cm)').fill('80');
+    await dlg.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await dlg.getByText('Chiều dài lúc sinh nên trong khoảng 20–65 cm').waitFor();
+    await A.page.keyboard.press('Escape');
+    await B.page.goto(`${BASE}/`);
+    await B.page.getByRole('note').getByText('Đạm sữa bò').waitFor({ timeout: 15000 });
+  });
+
   await step('Xoá bản ghi rồi Hoàn tác', async () => {
     await A.page.goto(`${BASE}/lich-su`);
     await A.page.getByRole('button', { name: /^Sửa Bú bình/ }).click();

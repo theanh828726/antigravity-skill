@@ -11,7 +11,7 @@ import { requireUser } from './session';
 
 /** Cột được ghi (ngoài id, created_by, updated_at) */
 const COLS: Record<EntityName, string[]> = {
-  children: ['family_id', 'name', 'birth_date', 'sex', 'birth_weight_g', 'color', 'deleted_at'],
+  children: ['family_id', 'name', 'birth_date', 'sex', 'birth_weight_g', 'birth_length_mm', 'blood_type', 'allergies', 'color', 'deleted_at'],
   care_logs: ['family_id', 'child_id', 'type', 'started_at', 'ended_at', 'data', 'note', 'deleted_at'],
   task_templates: ['family_id', 'child_id', 'type', 'title', 'time_of_day', 'assignee_id', 'repeat', 'active', 'start_date', 'deleted_at'],
   care_tasks: ['family_id', 'child_id', 'date', 'time', 'shift', 'type', 'title', 'assignee_id', 'template_id', 'done_at', 'done_by', 'log_id', 'note', 'deleted_at'],

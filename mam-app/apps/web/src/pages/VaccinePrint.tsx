@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Printer } from 'lucide-react';
-import { ageLabel, buildVaccineBook, VACCINE_DISCLAIMER, VACCINE_STATUS_LABEL } from '@mam/shared';
+import { ageLabel, BLOOD_TYPE_LABEL, buildVaccineBook, VACCINE_DISCLAIMER, VACCINE_STATUS_LABEL } from '@mam/shared';
 import { useFamily, useStoreVersion } from '../lib/family';
-import { ddmmyyyy, kg } from '../lib/format';
+import { cm, ddmmyyyy, kg } from '../lib/format';
 import { Button } from '../components/ui';
 
 /** Sổ tiêm chủng khổ A4 để in hoặc lưu PDF */
@@ -28,7 +28,14 @@ export function VaccinePrint() {
           <p className="mt-1">
             Bé: <b>{child.name}</b> · Ngày sinh: {ddmmyyyy(child.birth_date)} · {ageLabel(child.birth_date, today)}
             {child.birth_weight_g ? ` · Cân nặng lúc sinh: ${kg(child.birth_weight_g)}` : ''}
+            {child.birth_length_mm ? ` · Chiều dài lúc sinh: ${cm(child.birth_length_mm)}` : ''}
+            {child.blood_type ? ` · Nhóm máu: ${BLOOD_TYPE_LABEL[child.blood_type]}` : ''}
           </p>
+          {child.allergies && (
+            <p className="mt-1">
+              <b>Dị ứng:</b> {child.allergies}
+            </p>
+          )}
         </div>
         <div className="text-right">
           <p className="font-semibold">Mầm</p>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -78,7 +78,12 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 
 const inputCls = 'min-h-12 w-full rounded-xl border border-line bg-paper px-3.5 text-base outline-none focus:border-leaf focus:ring-2 focus:ring-leaf/30 placeholder:text-muted/70';
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, className)} />;
-export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, 'appearance-none bg-[length:12px] pr-8', className)} />;
+export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => (
+  <div className="relative">
+    <select {...p} className={cx(inputCls, 'appearance-none pr-10', className)} />
+    <ChevronDown size={18} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+  </div>
+);
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(inputCls, 'min-h-20 py-3', className)} />;
 
 /** Nhóm nút chọn một giá trị */

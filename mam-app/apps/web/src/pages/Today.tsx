@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, ChevronRight, Clock, History, Sprout, Syringe } from 'lucide-react';
+import { BarChart3, ChevronRight, Clock, History, Sprout, Syringe, TriangleAlert } from 'lucide-react';
 import { buildVaccineBook, vaccineAttention, can, daySummary, LOG_LABEL, LOG_TYPES, predictNextFeed, type CareLog, type LogType } from '@mam/shared';
 import { useFamily, useStoreVersion } from '../lib/family';
 import { ddmm, duration, hhmm, kg, cm } from '../lib/format';
@@ -58,6 +58,14 @@ export function Today() {
 
   return (
     <div className="flex flex-col pt-2">
+      {child.allergies && (
+        <p role="note" className="mt-2 flex items-start gap-2.5 rounded-2xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-[15px]">
+          <TriangleAlert size={19} className="mt-0.5 shrink-0 text-danger" aria-hidden />
+          <span>
+            <b className="text-danger">{child.name} dị ứng:</b> {child.allergies}
+          </span>
+        </p>
+      )}
       <Card className="mt-2">
         <div className="mb-3 flex items-baseline justify-between">
           <h1 className="text-[17px] font-semibold">Nhịp hôm nay</h1>

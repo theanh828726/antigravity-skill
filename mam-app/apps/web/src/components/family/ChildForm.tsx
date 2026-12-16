@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { ChildSchema, localDate, type Child } from '@mam/shared';
+import { BLOOD_TYPES, BLOOD_TYPE_LABEL, ChildSchema, localDate, type BloodType, type Child } from '@mam/shared';
 import { uid } from '../../lib/format';
-import { Button, Field, Input, Segmented, cx } from '../ui';
+import { Button, Field, Input, Segmented, Select, Textarea, cx } from '../ui';
 
 export const CHILD_COLORS = ['#4E8B57', '#C8714E', '#4A6FA5', '#B5546A', '#2F8A8A', '#8E5BA6'];
 
@@ -11,6 +11,9 @@ export function ChildForm({ familyId, initial, submitLabel, onSubmit }: { family
   const [birth, setBirth] = useState(initial?.birth_date ?? '');
   const [sex, setSex] = useState<'male' | 'female' | 'none'>(initial?.sex ?? 'none');
   const [weight, setWeight] = useState(initial?.birth_weight_g ? String(initial.birth_weight_g / 1000).replace('.', ',') : '');
+  const [length, setLength] = useState(initial?.birth_length_mm ? String(initial.birth_length_mm / 10).replace('.', ',') : '');
+  const [blood, setBlood] = useState<BloodType | ''>(initial?.blood_type ?? '');
+  const [allergies, setAllergies] = useState(initial?.allergies ?? '');
   const [color, setColor] = useState(initial?.color ?? CHILD_COLORS[0]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -21,6 +24,8 @@ export function ChildForm({ familyId, initial, submitLabel, onSubmit }: { family
     if (birth && birth > localDate()) return setError('Ngày sinh không được ở tương lai');
     const w = weight.trim() ? Math.round(Number(weight.replace(',', '.')) * 1000) : null;
     if (w !== null && (Number.isNaN(w) || w < 300 || w > 7000)) return setError('Cân nặng lúc sinh nên trong khoảng 0,3–7 kg');
+    const len = length.trim() ? Math.round(Number(length.replace(',', '.')) * 10) : null;
+    if (len !== null && (Number.isNaN(len) || len < 200 || len > 650)) return setError('Chiều dài lúc sinh nên trong khoảng 20–65 cm');
     const parsed = ChildSchema.safeParse({
       ...(initial ?? {}),
       id: initial?.id ?? uid(),
@@ -29,6 +34,9 @@ export function ChildForm({ familyId, initial, submitLabel, onSubmit }: { family
       birth_date: birth,
       sex: sex === 'none' ? null : sex,
       birth_weight_g: w,
+      birth_length_mm: len,
+      blood_type: blood || null,
+      allergies,
       color,
       deleted_at: null,
     });
@@ -56,7 +64,26 @@ export function ChildForm({ familyId, initial, submitLabel, onSubmit }: { family
         <p className="mb-1.5 text-[15px] font-medium">Giới tính</p>
         <Segmented label="Giới tính" value={sex} onChange={setSex} options={[{ value: 'male', label: 'Bé trai' }, { value: 'female', label: 'Bé gái' }, { value: 'none', label: 'Không ghi' }]} />
       </div>
-      <Field label="Cân nặng lúc sinh (kg, không bắt buộc)">{(id) => <Input id={id} inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="3,2" />}</Field>
+      <fieldset className="flex flex-col gap-4 rounded-2xl border border-line p-4">
+        <legend className="px-1 text-sm font-semibold text-muted">Thông tin thêm (không bắt buộc)</legend>
+        <Field label="Cân nặng lúc sinh (kg)">{(id) => <Input id={id} inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="3,2" />}</Field>
+        <Field label="Chiều dài lúc sinh (cm)">{(id) => <Input id={id} inputMode="decimal" value={length} onChange={(e) => setLength(e.target.value)} placeholder="49,5" />}</Field>
+        <Field label="Nhóm máu" hint="Ghi theo giấy chứng sinh hoặc kết quả xét nghiệm.">
+          {(id) => (
+            <Select id={id} value={blood} onChange={(e) => setBlood(e.target.value as BloodType | '')}>
+              <option value="">Chưa biết</option>
+              {BLOOD_TYPES.map((b) => (
+                <option key={b} value={b}>
+                  {BLOOD_TYPE_LABEL[b]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Dị ứng" hint="Thức ăn, thuốc, chất bé bị dị ứng. Mọi người cùng chăm đều thấy dòng này.">
+          {(id) => <Textarea id={id} value={allergies} onChange={(e) => setAllergies(e.target.value)} maxLength={300} placeholder="Ví dụ: đạm sữa bò, trứng" />}
+        </Field>
+      </fieldset>
       <div>
         <p className="mb-1.5 text-[15px] font-medium" id="child-color">
           Màu của bé

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, Pencil, Plus, Settings } from 'lucide-react';
-import { ageLabel, can, type Child, type Member, type Role } from '@mam/shared';
+import { ageLabel, BLOOD_TYPE_LABEL, can, type Child, type Member, type Role } from '@mam/shared';
 import { api, errorText } from '../lib/api';
 import { useFamily, useStoreVersion } from '../lib/family';
 import { useSession } from '../lib/session';
@@ -83,7 +83,9 @@ export function Family() {
                   <span className="block font-semibold">{c.name}</span>
                   <span className="block text-sm text-muted">
                     {ageLabel(c.birth_date, today)} · sinh {ddmmyyyy(c.birth_date)}
+                    {c.blood_type && ` · ${`nhóm máu ${BLOOD_TYPE_LABEL[c.blood_type]}`.replaceAll(' ', '\u00a0')}`}
                   </span>
+                  {c.allergies && <span className="block text-sm font-medium text-danger">Dị ứng: {c.allergies}</span>}
                 </span>
                 {can(role, 'manageChildren') && <ChevronRight size={18} className="text-muted" aria-hidden />}
               </button>

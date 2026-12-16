@@ -138,3 +138,16 @@ test('sổ tiêm: hai mũi cùng tên (ví dụ Cúm mỗi năm) đều ghi đư
   assert.equal(r.body.rejected[0].code, 'invalid');
   assert.match(r.body.rejected[0].message_vi, /Nhập tên mũi tiêm/);
 });
+
+test('hồ sơ bé: lưu nhóm máu, chiều dài lúc sinh, dị ứng; nhóm máu lạ bị từ chối', async () => {
+  const { parent, familyId, childId } = await family(app);
+  const base = { id: childId, family_id: familyId, name: 'Bin', birth_date: '2026-10-01', sex: 'male' };
+  const ok = await parent.push(familyId, [{ entity: 'children', record: { ...base, blood_type: 'O+', birth_length_mm: 495, allergies: ' Đạm sữa bò ' } }]);
+  assert.deepEqual(ok.body.applied, [childId]);
+  const child = (await parent.get(`/api/sync/pull?familyId=${familyId}`)).body.children[0];
+  assert.equal(child.blood_type, 'O+');
+  assert.equal(child.birth_length_mm, 495);
+  assert.equal(child.allergies, 'Đạm sữa bò');
+  const bad = await parent.push(familyId, [{ entity: 'children', record: { ...base, blood_type: 'C+' } }]);
+  assert.equal(bad.body.rejected[0].code, 'invalid');
+});

@@ -74,10 +74,16 @@ module.exports = async function screens(browser) {
     const dlg = page.getByRole('dialog', { name: /Sửa thông tin Bin/ });
     await dlg.waitFor();
     expect(await dlg.getByLabel('Ngày sinh').inputValue() !== '', 'ngày sinh đã điền sẵn');
+    await dlg.getByLabel('Cân nặng lúc sinh (kg)').fill('3,2');
+    await dlg.getByLabel('Chiều dài lúc sinh (cm)').fill('49,5');
+    await dlg.getByLabel('Nhóm máu').selectOption('O+');
+    await dlg.getByLabel('Dị ứng').fill('Đạm sữa bò');
+    await dlg.getByLabel('Nhóm máu').scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(OUT, 'sua-thong-tin-be-light.png') });
-    await page.keyboard.press('Escape');
+    await dlg.getByRole('button', { name: 'Lưu', exact: true }).click();
     await dlg.waitFor({ state: 'hidden' });
+    await page.getByText('Dị ứng: Đạm sữa bò').waitFor();
   });
 
   for (const mode of ['light', 'night']) {

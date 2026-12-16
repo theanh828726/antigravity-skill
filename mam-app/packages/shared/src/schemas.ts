@@ -63,6 +63,13 @@ export const CareLogSchema = z
   .refine((l) => !l.ended_at || new Date(l.ended_at) >= new Date(l.started_at), { message: 'Giờ kết thúc phải sau giờ bắt đầu', path: ['ended_at'] });
 export type CareLog = z.infer<typeof CareLogSchema>;
 
+/** Nhóm máu ABO + Rh, ghi theo giấy chứng sinh / kết quả xét nghiệm */
+export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
+export type BloodType = (typeof BLOOD_TYPES)[number];
+export const BLOOD_TYPE_LABEL: Record<BloodType, string> = Object.fromEntries(
+  BLOOD_TYPES.map((b) => [b, `${b.slice(0, -1)} Rh${b.slice(-1)}`]),
+) as Record<BloodType, string>;
+
 export const ChildSchema = z.object({
   id: uuid,
   family_id: uuid,
@@ -70,6 +77,15 @@ export const ChildSchema = z.object({
   birth_date: date,
   sex: z.enum(['male', 'female']).nullable().default(null),
   birth_weight_g: z.number().int().min(300).max(7000).nullable().default(null),
+  birth_length_mm: z.number().int().min(200, 'Chiều dài lúc sinh nên trong khoảng 20–65 cm').max(650, 'Chiều dài lúc sinh nên trong khoảng 20–65 cm').nullable().default(null),
+  blood_type: z.enum(BLOOD_TYPES).nullable().default(null),
+  allergies: z
+    .string()
+    .trim()
+    .max(300, 'Ghi dị ứng tối đa 300 ký tự')
+    .transform((v) => v || null)
+    .nullable()
+    .default(null),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#4E8B57'),
   ...serverFields,
 });

@@ -6,11 +6,11 @@ PWA tiếng Việt cho gia đình chăm bé: ghi nhật ký bú/ngủ/tã/hút s
 
 | Màn hình | Nội dung |
 |---|---|
-| **Hôm nay** | Dải 24 giờ “Nhịp hôm nay”, ước lượng giờ cữ bú tiếp theo, ghi nhanh 6 loại (bấm giờ bú mẹ/giấc ngủ), việc sắp tới, mũi tiêm cần chú ý, tổng trong ngày |
+| **Hôm nay** | Dải 24 giờ “Nhịp hôm nay”, ước lượng giờ cữ bú tiếp theo, cảnh báo dị ứng của bé, ghi nhanh 6 loại (bấm giờ bú mẹ/giấc ngủ), việc sắp tới, mũi tiêm cần chú ý, tổng trong ngày |
 | **Lịch sử / Thống kê** | Nhật ký theo ngày, lọc theo loại, sửa/xoá có hoàn tác; biểu đồ 7 ngày + bảng số liệu, bảng tăng trưởng |
 | **Cùng chăm** | Việc theo ca (sáng/chiều/tối/đêm), giao việc, giao cả ca, việc lặp hằng ngày, “Đã làm” tự ghi nhật ký |
 | **Sổ tiêm chủng** | Bố/Mẹ nhập từ sổ tiêm của bé (gợi ý tên vắc xin, “Lưu & nhập tiếp”), lịch hẹn mũi tiếp theo và nhắc trước 3 ngày/1 ngày, phản ứng sau tiêm, dấu hiệu cần đi khám, in A4/PDF. Mầm **không** tự sinh lịch tiêm |
-| **Gia đình** | Nhiều bé, thành viên với vai trò **Bố/Mẹ** hoặc **Người chăm**, lời mời bằng liên kết (7 ngày, dùng 1 lần) |
+| **Gia đình** | Nhiều bé; hồ sơ bé (ngày sinh, giới tính, cân nặng và chiều dài lúc sinh, nhóm máu, dị ứng — dị ứng hiện cảnh báo ở Hôm nay cho mọi người cùng chăm); thành viên với vai trò **Bố/Mẹ** hoặc **Người chăm**, lời mời bằng liên kết (7 ngày, dùng 1 lần) |
 | **Cài đặt** | Chế độ đêm (tự động 21h–6h), thông báo đẩy (nhắc việc, nhắc lịch tiêm), tải toàn bộ dữ liệu, xoá gia đình |
 
 Phân quyền: Người chăm ghi nhật ký, sửa bản ghi của chính mình và đánh dấu việc đã làm. Bố/Mẹ quản lý bé, việc, lịch tiêm, thành viên. Server kiểm tra lại mọi quyền.
@@ -51,7 +51,7 @@ npm run dev:web               # http://localhost:5174 (proxy /api → 4100)
 
 | Lệnh | Phạm vi |
 |---|---|
-| `npm test` | 49 unit test logic dùng chung + 22 test API trên DB `mam_test` |
+| `npm test` | 53 unit test logic dùng chung + 23 test API trên DB `mam_test` |
 | `npm run typecheck` | TypeScript cho shared, api, web |
 | `npm run test:e2e` | 4 bộ Playwright (iPhone 14): `flows`, `offline`, `pwa`, `screens`; tự khởi động server nếu chưa chạy. Ảnh chụp lưu ở `screenshots/` |
 
