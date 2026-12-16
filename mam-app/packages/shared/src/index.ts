@@ -7,5 +7,4 @@ export * from './stats';
 export * from './tasks';
 export * from './permissions';
 export * from './vaccines';
-export * from './vaccineSchedule';
 export * from './redFlags';

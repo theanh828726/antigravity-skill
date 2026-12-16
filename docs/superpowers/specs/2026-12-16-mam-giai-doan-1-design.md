@@ -133,6 +133,8 @@ Màn hình gồm, từ trên xuống:
 - **Nhắc việc:** gửi thông báo đẩy cho người phụ trách đúng giờ của việc. Mỗi người tự bật/tắt trong Cài đặt.
 
 ### 6.6 Tiêm chủng (bổ sung theo yêu cầu ngày 2026-12-16)
+
+> **Thay đổi ngày 2026-12-16 (sau khi code xong):** chủ dự án tự nhập từ sổ tiêm của bé. Bỏ lịch TCMR tự sinh và nhãn “Bản nháp”; Tiêm chủng trở thành **sổ tiêm điện tử**: mỗi dòng do Bố/Mẹ nhập (tên mũi, đã tiêm / lịch hẹn / bỏ qua, ngày, vắc xin, lô, nơi tiêm, phản ứng, ghi chú), có “Lưu & nhập tiếp” và “Sổ có hẹn mũi tiếp theo”. Nhắc theo ngày hẹn (3 ngày, 1 ngày trước, 8:00). Trạng thái: Đã tiêm, Bỏ qua, Quá hẹn, Sắp đến hẹn (≤ 7 ngày), Đã hẹn. Cột `schedule_code` bị bỏ (migration 002). Phần mô tả lịch tự sinh bên dưới không còn áp dụng.
 - **Lịch mẫu theo chương trình Tiêm chủng mở rộng (TCMR):**
   - Nạp sẵn vào `vaccine_schedule`, mỗi dòng có `source_url` và `source_version`.
   - Khi thêm bé, app tự tạo các mũi `planned` với `due_date` tính từ ngày sinh. Mũi có khoảng cách tối thiểu (ví dụ viêm não Nhật Bản mũi 2 cách mũi 1 từ 1–2 tuần) được tính lại khi mũi trước đã tiêm.

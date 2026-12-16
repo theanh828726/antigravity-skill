@@ -1,4 +1,4 @@
-import { buildVaccinePlan, daysBetween, localDate, localTime, SHIFT_LABEL, shiftOf, type ChildVaccination } from '@mam/shared';
+import { buildVaccineBook, daysBetween, localDate, localTime, SHIFT_LABEL, shiftOf, type ChildVaccination } from '@mam/shared';
 import { pool, query } from './db';
 import { sendToUser, type PushPayload } from './push';
 import { ensureTasks } from './syncRoutes';
@@ -51,8 +51,8 @@ export async function collectDueNotifications(now: Date = new Date()): Promise<N
     const children = await query(`SELECT id, family_id, name, birth_date FROM children WHERE deleted_at IS NULL`);
     for (const c of children) {
       const records = await query<ChildVaccination>('SELECT * FROM child_vaccinations WHERE child_id=$1', [c.id]);
-      const plan = buildVaccinePlan(c.birth_date, records, today);
-      const soon = plan.filter((i) => i.status !== 'done' && i.status !== 'skipped' && VACCINE_DAYS_BEFORE.includes(daysBetween(today, i.dueDate)));
+      const book = buildVaccineBook(c.birth_date, records, today);
+      const soon = book.filter((i) => i.record.status === 'planned' && VACCINE_DAYS_BEFORE.includes(daysBetween(today, i.date)));
       if (!soon.length) continue;
       const parents = await query<{ user_id: number }>(
         `SELECT m.user_id FROM family_members m LEFT JOIN user_settings s ON s.user_id=m.user_id
@@ -60,14 +60,14 @@ export async function collectDueNotifications(now: Date = new Date()): Promise<N
         [c.family_id],
       );
       for (const item of soon) {
-        const left = daysBetween(today, item.dueDate);
-        const ref = `${c.id}:${item.key}:${item.dueDate}:${left}`;
+        const left = daysBetween(today, item.date);
+        const ref = `${c.id}:${item.key}:${item.date}:${left}`;
         for (const p of parents) {
           if (!(await claim(p.user_id, 'vaccine', ref))) continue;
           out.push({
             userId: p.user_id, kind: 'vaccine', ref, tag: `vaccine-${c.id}-${item.key}`, url: '/tiem-chung',
             title: `Sắp đến lịch tiêm của ${c.name}`,
-            body: `${item.title} — ngày ${ddmm(item.dueDate)} (còn ${left} ngày)`,
+            body: `${item.title} — hẹn ngày ${ddmm(item.date)} (còn ${left} ngày)`,
           });
         }
       }

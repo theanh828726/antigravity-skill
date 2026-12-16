@@ -38,6 +38,36 @@ module.exports = async function screens(browser) {
     }
   });
 
+  await step('Nhập vài dòng sổ tiêm', async () => {
+    await page.goto(`${BASE}/tiem-chung`);
+    await page.getByRole('button', { name: 'Nhập từ sổ tiêm' }).first().click();
+    const dlg = page.getByRole('dialog');
+    for (const [name, date] of [['Viêm gan B sơ sinh', '2026-10-12'], ['Lao (BCG)', '2026-10-20']]) {
+      await dlg.getByLabel('Tên mũi tiêm').fill(name);
+      await dlg.getByLabel('Ngày tiêm').fill(date);
+      await dlg.getByLabel('Nơi tiêm').fill('Trạm y tế phường');
+      await page.getByRole('button', { name: 'Lưu & nhập tiếp' }).click();
+      await page.getByText(`Đã lưu ${name}`).waitFor();
+    }
+    await dlg.getByLabel('Tên mũi tiêm').fill('5 trong 1 — mũi 1');
+    await dlg.getByLabel('Ngày tiêm').fill('2026-12-12');
+    await dlg.getByLabel('Sổ có hẹn mũi tiếp theo').check();
+    await dlg.getByLabel('Mũi hẹn').fill('5 trong 1 — mũi 2');
+    await dlg.getByLabel('Ngày hẹn').fill(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+    await page.getByText('Đã lưu Lao (BCG)').waitFor({ state: 'hidden', timeout: 10000 });
+    // Cuộn khung cuộn của sheet tới cuối để chụp phần "Sổ có hẹn mũi tiếp theo"
+    const top = await dlg.getByLabel('Mũi hẹn').evaluate((el) => {
+      const box = el.closest('.overflow-y-auto');
+      box.scrollTop = box.scrollHeight;
+      return box.scrollTop;
+    });
+    expect(top > 0, `sheet cuộn được (scrollTop=${top})`);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(OUT, 'nhap-so-tiem-light.png') });
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await page.getByText('Đã tiêm 3 mũi').waitFor();
+  });
+
   for (const mode of ['light', 'night']) {
     await step(`Chụp ${PAGES.length} màn hình (${mode === 'light' ? 'sáng' : 'đêm'})`, async () => {
       await page.evaluate((m) => localStorage.setItem('mam:theme', m), mode);

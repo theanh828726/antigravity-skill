@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, ChevronRight, Clock, History, Sprout, Syringe } from 'lucide-react';
-import { attentionItems, buildVaccinePlan, can, daySummary, LOG_LABEL, LOG_TYPES, predictNextFeed, type CareLog, type LogType } from '@mam/shared';
+import { buildVaccineBook, vaccineAttention, can, daySummary, LOG_LABEL, LOG_TYPES, predictNextFeed, type CareLog, type LogType } from '@mam/shared';
 import { useFamily, useStoreVersion } from '../lib/family';
 import { ddmm, duration, hhmm, kg, cm } from '../lib/format';
 import { DayRibbon } from '../components/DayRibbon';
@@ -53,7 +53,7 @@ export function Today() {
     .filter((t) => t.child_id === child.id && t.date === today && !t.done_at)
     .sort((a, b) => a.time.localeCompare(b.time));
   const mine = tasks.filter((t) => t.assignee_id === userId || t.assignee_id == null).slice(0, 3);
-  const attention = attentionItems(buildVaccinePlan(child.birth_date, store.all('child_vaccinations').filter((v) => v.child_id === child.id), today));
+  const attention = vaccineAttention(buildVaccineBook(child.birth_date, store.all('child_vaccinations').filter((v) => v.child_id === child.id), today));
   const overdue = attention.filter((a) => a.status === 'overdue').length;
 
   return (
@@ -95,9 +95,9 @@ export function Today() {
         <Link to="/tiem-chung" className={`mt-3 flex items-center gap-3 rounded-card border p-4 ${overdue ? 'border-danger/30 bg-danger-soft' : 'border-amber/30 bg-amber-soft'}`}>
           <Syringe size={22} className={overdue ? 'text-danger' : 'text-amber'} aria-hidden />
           <span className="flex-1">
-            <span className="block font-semibold">{overdue ? `${overdue} mũi tiêm đã quá hạn` : `${attention.length} mũi tiêm sắp đến hạn`}</span>
+            <span className="block font-semibold">{overdue ? `${overdue} lịch tiêm đã quá hẹn` : `${attention.length} lịch tiêm sắp đến hẹn`}</span>
             <span className="block text-sm text-muted">
-              {attention[0].title} · {ddmm(attention[0].dueDate)}
+              {attention[0].title} · {ddmm(attention[0].date)}
             </span>
           </span>
           <ChevronRight size={20} aria-hidden />

@@ -15,7 +15,7 @@ const COLS: Record<EntityName, string[]> = {
   care_logs: ['family_id', 'child_id', 'type', 'started_at', 'ended_at', 'data', 'note', 'deleted_at'],
   task_templates: ['family_id', 'child_id', 'type', 'title', 'time_of_day', 'assignee_id', 'repeat', 'active', 'start_date', 'deleted_at'],
   care_tasks: ['family_id', 'child_id', 'date', 'time', 'shift', 'type', 'title', 'assignee_id', 'template_id', 'done_at', 'done_by', 'log_id', 'note', 'deleted_at'],
-  child_vaccinations: ['family_id', 'child_id', 'schedule_code', 'name', 'due_date', 'status', 'given_at', 'vaccine_brand', 'lot_no', 'place', 'reaction', 'note', 'deleted_at'],
+  child_vaccinations: ['family_id', 'child_id', 'name', 'due_date', 'status', 'given_at', 'vaccine_brand', 'lot_no', 'place', 'reaction', 'note', 'deleted_at'],
 };
 const JSON_COLS = new Set(['data', 'reaction']);
 /** Người chăm chỉ được đổi done_at, done_by, log_id: các trường còn lại phải giữ nguyên */
@@ -126,7 +126,7 @@ async function applyChange(db: Db, userId: number, role: Role, familyId: string,
       [rec.id, ...values, userId],
     );
   } catch (e: any) {
-    if (e.code === '23505') throw new Reject('conflict', 'Mũi tiêm này đã được ghi trước đó');
+    if (e.code === '23505') throw new Reject('conflict', 'Dữ liệu bị trùng, hãy tải lại và thử lại');
     throw e;
   }
   if (entity === 'task_templates') {

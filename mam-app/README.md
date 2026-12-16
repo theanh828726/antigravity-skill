@@ -9,7 +9,7 @@ PWA tiếng Việt cho gia đình chăm bé: ghi nhật ký bú/ngủ/tã/hút s
 | **Hôm nay** | Dải 24 giờ “Nhịp hôm nay”, ước lượng giờ cữ bú tiếp theo, ghi nhanh 6 loại (bấm giờ bú mẹ/giấc ngủ), việc sắp tới, mũi tiêm cần chú ý, tổng trong ngày |
 | **Lịch sử / Thống kê** | Nhật ký theo ngày, lọc theo loại, sửa/xoá có hoàn tác; biểu đồ 7 ngày + bảng số liệu, bảng tăng trưởng |
 | **Cùng chăm** | Việc theo ca (sáng/chiều/tối/đêm), giao việc, giao cả ca, việc lặp hằng ngày, “Đã làm” tự ghi nhật ký |
-| **Tiêm chủng** | Lịch Tiêm chủng mở rộng theo ngày sinh, ghi mũi đã tiêm/hẹn/bỏ qua, phản ứng sau tiêm, mũi dịch vụ, dấu hiệu cần đi khám, in A4/PDF |
+| **Sổ tiêm chủng** | Bố/Mẹ nhập từ sổ tiêm của bé (gợi ý tên vắc xin, “Lưu & nhập tiếp”), lịch hẹn mũi tiếp theo và nhắc trước 3 ngày/1 ngày, phản ứng sau tiêm, dấu hiệu cần đi khám, in A4/PDF. Mầm **không** tự sinh lịch tiêm |
 | **Gia đình** | Nhiều bé, thành viên với vai trò **Bố/Mẹ** hoặc **Người chăm**, lời mời bằng liên kết (7 ngày, dùng 1 lần) |
 | **Cài đặt** | Chế độ đêm (tự động 21h–6h), thông báo đẩy (nhắc việc, nhắc lịch tiêm), tải toàn bộ dữ liệu, xoá gia đình |
 
@@ -19,12 +19,12 @@ Phân quyền: Người chăm ghi nhật ký, sửa bản ghi của chính mình
 
 ```
 mam-app/
-├─ packages/shared   Logic thuần + schema zod dùng chung (thống kê, dự đoán cữ bú, lịch tiêm, quyền)
+├─ packages/shared   Logic thuần + schema zod dùng chung (thống kê, dự đoán cữ bú, sổ tiêm, quyền)
 ├─ apps/api          Fastify 5 + PostgreSQL 16: phiên đăng nhập cookie, đồng bộ, SSE, Web Push, bộ lập lịch
 ├─ apps/web          React 19 + Vite 8 + Tailwind 4 + vite-plugin-pwa: kho offline IndexedDB + hàng đợi
 ├─ tests/e2e         Playwright: 2 người dùng, đồng bộ, phân quyền, offline, PWA, ảnh chụp sáng/đêm
 ├─ deploy/           Dockerfile, docker-compose (Postgres + app + Caddy HTTPS), sao lưu
-└─ docs/             Lịch tiêm TCMR, deploy, cài lên điện thoại
+└─ docs/             Deploy, cài lên điện thoại
 ```
 
 - **Offline trước:** mọi thay đổi ghi vào IndexedDB và hàng đợi, gửi qua `POST /api/sync/push`, kéo về qua `GET /api/sync/pull?since=`; server gán `updated_at`, bản ghi sau thắng, xoá mềm.
@@ -63,6 +63,5 @@ Xem [docs/DEPLOY.md](docs/DEPLOY.md). Cài lên điện thoại: [docs/CAI-DAT-D
 
 ## Lưu ý về nội dung y tế
 
-- Lịch tiêm trong `packages/shared/src/vaccineSchedule.ts` đang là **bản nháp** (`TCMR_VERIFIED = false`); app hiển thị nhãn “Bản nháp”. Các điểm cần duyệt và nguồn: [docs/LICH-TIEM-TCMR.md](docs/LICH-TIEM-TCMR.md).
-- Danh sách dấu hiệu cần đi khám sau tiêm (`redFlags.ts`) cũng cần được duyệt.
-- App luôn ghi rõ: lịch chỉ để tham khảo, theo hướng dẫn của trạm y tế / bác sĩ.
+- Sổ tiêm chỉ gồm các mũi gia đình tự nhập; Mầm không đưa ra lịch tiêm hay khuyến nghị mũi nào. Danh sách tên vắc xin chỉ là gợi ý để gõ nhanh.
+- Danh sách dấu hiệu cần đi khám sau tiêm (`packages/shared/src/redFlags.ts`) tổng hợp từ Quyết định 2535/QĐ-BYT và Vinmec, cần Bố/Mẹ duyệt trước khi dùng chính thức.

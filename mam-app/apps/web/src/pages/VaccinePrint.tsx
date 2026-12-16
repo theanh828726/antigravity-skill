@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Printer } from 'lucide-react';
-import { ageLabel, buildVaccinePlan, TCMR_VERIFIED, TCMR_VERSION, VACCINE_DISCLAIMER, VACCINE_STATUS_LABEL } from '@mam/shared';
+import { ageLabel, buildVaccineBook, VACCINE_DISCLAIMER, VACCINE_STATUS_LABEL } from '@mam/shared';
 import { useFamily, useStoreVersion } from '../lib/family';
 import { ddmmyyyy, kg } from '../lib/format';
 import { Button } from '../components/ui';
@@ -10,7 +10,7 @@ export function VaccinePrint() {
   useStoreVersion();
   const { store, child, today } = useFamily();
   if (!child) return null;
-  const plan = buildVaccinePlan(child.birth_date, store.all('child_vaccinations').filter((v) => v.child_id === child.id), today);
+  const plan = buildVaccineBook(child.birth_date, store.all('child_vaccinations').filter((v) => v.child_id === child.id), today);
 
   return (
     <div className="mx-auto max-w-[210mm] bg-white px-6 py-6 text-[13px] text-black print:p-0">
@@ -24,7 +24,7 @@ export function VaccinePrint() {
       </div>
       <header className="flex items-start justify-between border-b-2 border-black pb-3">
         <div>
-          <h1 className="text-xl font-bold">Sổ theo dõi tiêm chủng</h1>
+          <h1 className="text-xl font-bold">Sổ tiêm chủng</h1>
           <p className="mt-1">
             Bé: <b>{child.name}</b> · Ngày sinh: {ddmmyyyy(child.birth_date)} · {ageLabel(child.birth_date, today)}
             {child.birth_weight_g ? ` · Cân nặng lúc sinh: ${kg(child.birth_weight_g)}` : ''}
@@ -39,7 +39,7 @@ export function VaccinePrint() {
       <table className="w-full min-w-[640px] border-collapse print:min-w-0">
         <thead>
           <tr className="text-left">
-            {['Mốc', 'Mũi tiêm', 'Phòng bệnh', 'Ngày', 'Trạng thái', 'Vắc xin · Lô · Nơi tiêm'].map((h) => (
+            {['Mốc tuổi', 'Mũi tiêm', 'Ngày', 'Trạng thái', 'Vắc xin · Lô · Nơi tiêm', 'Ghi chú'].map((h) => (
               <th key={h} scope="col" className="border border-gray-400 bg-gray-100 px-2 py-1.5 font-semibold">
                 {h}
               </th>
@@ -51,10 +51,10 @@ export function VaccinePrint() {
             <tr key={p.key} className="break-inside-avoid align-top">
               <td className="border border-gray-400 px-2 py-1.5 whitespace-nowrap">{p.group}</td>
               <td className="border border-gray-400 px-2 py-1.5">{p.title}</td>
-              <td className="border border-gray-400 px-2 py-1.5">{p.dose?.disease ?? p.subtitle}</td>
-              <td className="border border-gray-400 px-2 py-1.5 whitespace-nowrap tabular">{ddmmyyyy(p.dueDate)}</td>
+              <td className="border border-gray-400 px-2 py-1.5 whitespace-nowrap tabular">{ddmmyyyy(p.date)}</td>
               <td className="border border-gray-400 px-2 py-1.5 whitespace-nowrap">{VACCINE_STATUS_LABEL[p.status]}</td>
-              <td className="border border-gray-400 px-2 py-1.5">{[p.record?.vaccine_brand, p.record?.lot_no, p.record?.place].filter(Boolean).join(' · ')}</td>
+              <td className="border border-gray-400 px-2 py-1.5">{[p.record.vaccine_brand, p.record.lot_no, p.record.place].filter(Boolean).join(' · ')}</td>
+              <td className="border border-gray-400 px-2 py-1.5">{p.record.note}</td>
             </tr>
           ))}
         </tbody>
@@ -62,10 +62,7 @@ export function VaccinePrint() {
       </div>
       <footer className="mt-4 text-[11px] text-gray-700">
         <p>{VACCINE_DISCLAIMER}</p>
-        <p>
-          Lịch Tiêm chủng mở rộng phiên bản {TCMR_VERSION}
-          {TCMR_VERIFIED ? '' : ' (bản nháp, đang đối chiếu Thông tư 52/2025/TT-BYT)'}. Ngày của mũi chưa tiêm là ngày dự kiến.
-        </p>
+        <p>Sổ do gia đình tự nhập từ sổ tiêm chủng của bé. Ngày của lịch hẹn là ngày dự kiến.</p>
       </footer>
     </div>
   );

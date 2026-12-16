@@ -92,7 +92,7 @@ test('ma trận quyền (spec mục 5)', async () => {
   // mẫu việc, tiêm chủng, thêm bé: chỉ Bố/Mẹ
   const tpl = { id: uuid(), family_id: familyId, child_id: childId, type: 'bath', title: 'Tắm', time_of_day: '18:30', repeat: 'daily', start_date: localDate() };
   assert.equal((await caregiver.push(familyId, [{ entity: 'task_templates', record: tpl }])).body.rejected[0].code, 'forbidden');
-  const vac = { id: uuid(), child_id: childId, schedule_code: 'bcg', status: 'done', given_at: '2026-10-02' };
+  const vac = { id: uuid(), child_id: childId, name: 'Lao (BCG)', status: 'done', given_at: '2026-10-02' };
   assert.equal((await caregiver.push(familyId, [{ entity: 'child_vaccinations', record: vac }])).body.rejected[0].code, 'forbidden');
   assert.deepEqual((await parent.push(familyId, [{ entity: 'child_vaccinations', record: vac }])).body.applied, [vac.id]);
   const kid = { id: uuid(), family_id: familyId, name: 'Na', birth_date: '2026-12-01' };
@@ -129,9 +129,12 @@ test('mẫu việc hằng ngày → sinh đúng 7 việc, gọi lại không tă
   assert.equal(await count(), 1);
 });
 
-test('ghi trùng mũi tiêm chương trình (khác id) → conflict', async () => {
+test('sổ tiêm: hai mũi cùng tên (ví dụ Cúm mỗi năm) đều ghi được; thiếu tên bị từ chối', async () => {
   const { parent, familyId, childId } = await family(app);
-  await parent.push(familyId, [{ entity: 'child_vaccinations', record: { id: uuid(), child_id: childId, schedule_code: 'bcg', status: 'done', given_at: '2026-10-02' } }]);
-  const r = await parent.push(familyId, [{ entity: 'child_vaccinations', record: { id: uuid(), child_id: childId, schedule_code: 'bcg', status: 'done', given_at: '2026-10-03' } }]);
-  assert.equal(r.body.rejected[0].code, 'conflict');
+  const a = { id: uuid(), child_id: childId, name: 'Cúm', status: 'done', given_at: '2026-10-02' };
+  const b = { id: uuid(), child_id: childId, name: 'Cúm', status: 'planned', due_date: '2027-10-02' };
+  assert.deepEqual((await parent.push(familyId, [{ entity: 'child_vaccinations', record: a }, { entity: 'child_vaccinations', record: b }])).body.applied, [a.id, b.id]);
+  const r = await parent.push(familyId, [{ entity: 'child_vaccinations', record: { id: uuid(), child_id: childId, status: 'done', given_at: '2026-10-03' } }]);
+  assert.equal(r.body.rejected[0].code, 'invalid');
+  assert.match(r.body.rejected[0].message_vi, /Nhập tên mũi tiêm/);
 });

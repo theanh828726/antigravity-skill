@@ -57,20 +57,42 @@ module.exports = async function flows(browser) {
     await A.page.getByText('1/1 việc đã xong').waitFor({ timeout: 15000 });
   });
 
-  await step('Bố/Mẹ ghi mũi Viêm gan B sơ sinh; Người chăm chỉ xem', async () => {
+  await step('Bố/Mẹ nhập 2 dòng từ sổ tiêm (Lưu & nhập tiếp) kèm lịch hẹn', async () => {
     await A.page.goto(`${BASE}/tiem-chung`);
-    await A.page.getByRole('button', { name: /Viêm gan B sơ sinh/ }).click();
+    await A.page.getByText('Sổ tiêm của Bin đang trống').waitFor();
+    await A.page.getByRole('button', { name: 'Nhập từ sổ tiêm' }).first().click();
     const dlg = A.page.getByRole('dialog');
-    await dlg.getByRole('radio', { name: 'Đã tiêm' }).click();
+    await dlg.getByLabel('Tên mũi tiêm').fill('Viêm gan B sơ sinh');
     await dlg.getByLabel('Ngày tiêm').fill('2026-10-12');
     await dlg.getByLabel('Nơi tiêm').fill('Bệnh viện Từ Dũ');
+    await A.page.getByRole('button', { name: 'Lưu & nhập tiếp' }).click();
+    await A.page.getByText('Đã lưu Viêm gan B sơ sinh').waitFor();
+    expect((await dlg.getByLabel('Tên mũi tiêm').inputValue()) === '', 'form trống để nhập dòng tiếp');
+    await dlg.getByLabel('Tên mũi tiêm').fill('Lao (BCG)');
+    await dlg.getByLabel('Ngày tiêm').fill('2026-10-20');
+    await dlg.getByLabel('Sổ có hẹn mũi tiếp theo').check();
+    await dlg.getByLabel('Mũi hẹn').fill('5 trong 1 — mũi 1');
+    const d = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+    await dlg.getByLabel('Ngày hẹn').fill(d);
     await A.page.getByRole('button', { name: 'Lưu', exact: true }).click();
-    await A.page.getByText('Đã tiêm 1/').waitFor();
+    await A.page.getByText('Đã tiêm 2 mũi').waitFor();
+    await A.page.getByText(/Hẹn tiếp theo: 5 trong 1 — mũi 1/).waitFor();
+  });
+
+  await step('Trang Hôm nay báo lịch tiêm sắp đến hẹn', async () => {
+    await A.page.goto(`${BASE}/`);
+    await A.page.getByText('1 lịch tiêm sắp đến hẹn').waitFor();
+  });
+
+  await step('Người chăm xem sổ tiêm nhưng không sửa được', async () => {
     await B.page.goto(`${BASE}/tiem-chung`);
-    await B.page.getByText('Đã tiêm 1/').waitFor({ timeout: 15000 });
+    await B.page.getByText('Đã tiêm 2 mũi').waitFor({ timeout: 15000 });
+    expect((await B.page.getByRole('button', { name: 'Nhập từ sổ tiêm' }).count()) === 0, 'không có nút nhập sổ');
     await B.page.getByRole('button', { name: /Viêm gan B sơ sinh/ }).click();
-    await B.page.getByText('Chỉ Bố/Mẹ được ghi hoặc sửa lịch tiêm.').waitFor();
-    await B.page.getByText('Bệnh viện Từ Dũ').waitFor();
+    const sheet = B.page.getByRole('dialog', { name: 'Viêm gan B sơ sinh' });
+    await sheet.getByText('Chỉ Bố/Mẹ được ghi hoặc sửa sổ tiêm.').waitFor();
+    await sheet.getByText('Bệnh viện Từ Dũ').waitFor();
+    expect((await sheet.getByRole('button', { name: 'Lưu', exact: true }).count()) === 0, 'không có nút Lưu');
     await B.page.keyboard.press('Escape');
   });
 

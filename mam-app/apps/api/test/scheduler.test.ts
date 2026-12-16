@@ -37,19 +37,21 @@ test('nhắc việc đúng giờ, không gửi lặp, bỏ qua việc đã làm 
 test('nhắc tiêm 3 ngày và 1 ngày trước, chỉ trong khung 08:00, chỉ Bố/Mẹ', async () => {
   const { parent, familyId, childId } = await family(app, true);
   const today = localDate();
-  // Hẹn mũi BCG còn 3 ngày, mũi viêm gan B sơ sinh đã tiêm
+  // Hẹn mũi phế cầu còn 3 ngày, mũi khác hẹn 5 ngày (không nhắc), một mũi đã tiêm
+  const pcv = uuid();
   await parent.push(familyId, [
-    { entity: 'child_vaccinations', record: { id: uuid(), child_id: childId, schedule_code: 'bcg', status: 'planned', due_date: addDays(today, 3) } },
-    { entity: 'child_vaccinations', record: { id: uuid(), child_id: childId, schedule_code: 'hepb0', status: 'done', given_at: '2026-10-01' } },
+    { entity: 'child_vaccinations', record: { id: pcv, child_id: childId, name: 'Phế cầu — mũi 1', status: 'planned', due_date: addDays(today, 3) } },
+    { entity: 'child_vaccinations', record: { id: uuid(), child_id: childId, name: 'Cúm', status: 'planned', due_date: addDays(today, 5) } },
+    { entity: 'child_vaccinations', record: { id: uuid(), child_id: childId, name: 'Viêm gan B sơ sinh', status: 'done', given_at: '2026-10-01' } },
   ]);
-  // Bé sinh 2026-10-01 nên các mũi chương trình khác có ngày khác — chỉ lấy mũi BCG để kiểm tra
   const at9 = await collectDueNotifications(atLocal(today, '09:00'));
   assert.equal(at9.filter((n) => n.kind === 'vaccine').length, 0);
-  const at8 = (await collectDueNotifications(atLocal(today, '08:00'))).filter((n) => n.ref.includes(':bcg:'));
+  const at8 = (await collectDueNotifications(atLocal(today, '08:00'))).filter((n) => n.kind === 'vaccine' && n.ref.includes(childId));
   assert.equal(at8.length, 1);
+  assert.ok(at8[0].ref.includes(pcv));
   assert.equal(at8[0].userId, parent.userId);
-  assert.match(at8[0].body, /còn 3 ngày/);
-  assert.deepEqual((await collectDueNotifications(atLocal(today, '08:30'))).filter((n) => n.ref.includes(':bcg:')), []);
+  assert.match(at8[0].body, /Phế cầu — mũi 1 — hẹn ngày .* \(còn 3 ngày\)/);
+  assert.deepEqual((await collectDueNotifications(atLocal(today, '08:30'))).filter((n) => n.kind === 'vaccine' && n.ref.includes(childId)), []);
 });
 
 test('xuất dữ liệu: chỉ Bố/Mẹ; xoá gia đình cần nhập đúng tên', async () => {

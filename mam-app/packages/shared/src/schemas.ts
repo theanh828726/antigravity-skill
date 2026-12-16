@@ -122,8 +122,7 @@ export const ChildVaccinationSchema = z
   .object({
     id: uuid,
     child_id: uuid,
-    schedule_code: z.string().max(40).nullable().default(null),
-    name: z.string().trim().max(120).nullable().default(null),
+    name: z.string({ error: 'Nhập tên mũi tiêm' }).trim().min(1, 'Nhập tên mũi tiêm').max(120),
     due_date: date.nullable().default(null),
     status: z.enum(['planned', 'done', 'skipped']),
     given_at: date.nullable().default(null),
@@ -134,9 +133,9 @@ export const ChildVaccinationSchema = z
     note: nullableText(500),
     ...serverFields,
   })
-  .refine((v) => v.schedule_code || v.name, { message: 'Nhập tên mũi tiêm', path: ['name'] })
   .refine((v) => v.status !== 'done' || v.given_at, { message: 'Nhập ngày tiêm', path: ['given_at'] })
-  .refine((v) => v.schedule_code || v.due_date || v.given_at, { message: 'Nhập ngày dự kiến hoặc ngày tiêm', path: ['due_date'] });
+  .refine((v) => v.status !== 'planned' || v.due_date, { message: 'Nhập ngày hẹn tiêm', path: ['due_date'] })
+  .refine((v) => v.due_date || v.given_at, { message: 'Nhập ngày hẹn hoặc ngày tiêm', path: ['due_date'] });
 export type ChildVaccination = z.infer<typeof ChildVaccinationSchema>;
 
 export const ENTITIES = {

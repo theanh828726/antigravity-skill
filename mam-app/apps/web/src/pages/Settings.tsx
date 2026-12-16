@@ -102,7 +102,7 @@ export function Settings() {
           {prefs && (
             <div className="flex flex-col divide-y divide-line rounded-xl border border-line">
               <Toggle label="Nhắc việc được giao" hint="5 phút trước giờ việc" checked={prefs.push_tasks} onChange={(v) => void savePrefs({ ...prefs, push_tasks: v })} />
-              <Toggle label="Nhắc lịch tiêm" hint="3 ngày và 1 ngày trước, lúc 8 giờ sáng" checked={prefs.push_vaccines} onChange={(v) => void savePrefs({ ...prefs, push_vaccines: v })} />
+              <Toggle label="Nhắc lịch hẹn tiêm" hint="Trước ngày hẹn 3 ngày và 1 ngày, lúc 8 giờ sáng" checked={prefs.push_vaccines} onChange={(v) => void savePrefs({ ...prefs, push_vaccines: v })} />
             </div>
           )}
           {push === 'on' && (
