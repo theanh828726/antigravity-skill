@@ -1,0 +1,39 @@
+# Mầm — xem thử trên máy cá nhân (không cần tên miền, HTTPS hay khoá VAPID)
+# Cần Docker Desktop. Từ thư mục mam-app chạy:
+#   docker compose -f deploy/docker-compose.local.yml up --build
+# rồi mở http://localhost:8080 . Dừng: Ctrl+C. Xoá cả dữ liệu thử: thêm "down -v".
+# Thông báo đẩy tắt ở chế độ này; mọi tính năng khác chạy như bản thật.
+name: mam-local
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mam
+      POSTGRES_DB: mam
+      POSTGRES_PASSWORD: mam_local
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mam -d mam']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    image: mam-local-app
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://mam:mam_local@db:5432/mam
+      WEB_URL: http://localhost:8080
+      LOCAL_PREVIEW: '1'
+      APP_TIMEZONE: Asia/Ho_Chi_Minh
+    ports:
+      - '127.0.0.1:8080:4100'
+
+volumes:
+  db-data:

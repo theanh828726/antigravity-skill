@@ -31,7 +31,22 @@ mam-app/
 - **Thời gian thực:** `GET /api/events` (SSE) báo thay đổi cho các máy cùng gia đình.
 - **Múi giờ:** mọi phép tính ngày/ca theo `Asia/Ho_Chi_Minh`.
 
-## Chạy trên máy
+## Xem thử nhanh trên máy cá nhân (Windows / macOS, chỉ cần Docker)
+
+1. Cài và mở **Docker Desktop**.
+2. Lấy mã nguồn nhánh này (`git clone -b claude/eager-pasteur-vm8dgw …` hoặc tải ZIP của nhánh trên GitHub).
+3. Mở Terminal / PowerShell tại thư mục `mam-app` và chạy:
+
+   ```bash
+   docker compose -f deploy/docker-compose.local.yml up --build
+   ```
+
+   Lần đầu mất vài phút để build. Khi thấy dòng `Mầm API chạy tại …`, mở **http://localhost:8080** và đăng ký tài khoản.
+4. Dừng: `Ctrl+C`. Chạy lại lần sau: bỏ `--build`. Xoá hết dữ liệu thử: `docker compose -f deploy/docker-compose.local.yml down -v`.
+
+Chế độ này (`LOCAL_PREVIEW=1`) chỉ nhận `http://localhost`, tắt thông báo đẩy và chỉ mở cổng cho chính máy đó; mọi tính năng khác chạy như bản thật. Xem như điện thoại: Chrome → F12 → biểu tượng điện thoại. Cài PWA lên điện thoại thật cần HTTPS, tức là sau khi triển khai lên VPS.
+
+## Chạy trên máy (phát triển)
 
 Yêu cầu: Node 22+, PostgreSQL 16.
 
@@ -51,7 +66,7 @@ npm run dev:web               # http://localhost:5174 (proxy /api → 4100)
 
 | Lệnh | Phạm vi |
 |---|---|
-| `npm test` | 53 unit test logic dùng chung + 23 test API trên DB `mam_test` |
+| `npm test` | 53 unit test logic dùng chung + 28 test API trên DB `mam_test` |
 | `npm run typecheck` | TypeScript cho shared, api, web |
 | `npm run test:e2e` | 4 bộ Playwright (iPhone 14): `flows`, `offline`, `pwa`, `screens`; tự khởi động server nếu chưa chạy. Ảnh chụp lưu ở `screenshots/` |
 
