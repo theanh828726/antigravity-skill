@@ -27,10 +27,17 @@ async function ensure(name, url, args) {
 }
 
 (async () => {
-  await ensure('API', 'http://localhost:4100/api/health', ['run', 'dev:api']);
-  await ensure('web', 'http://localhost:5174/', ['run', 'dev:web']);
+  // E2E_BASE trỏ tới bản đã chạy sẵn (ví dụ Docker xem thử): không khởi động server dev
+  const external = process.env.E2E_BASE;
+  if (external) {
+    if (!(await up(`${external}/api/health`))) throw new Error(`Không kết nối được ${external}`);
+  } else {
+    await ensure('API', 'http://localhost:4100/api/health', ['run', 'dev:api']);
+    await ensure('web', 'http://localhost:5174/', ['run', 'dev:web']);
+  }
   const only = process.argv.slice(2);
   const suites = ['flows', 'offline', 'pwa', 'screens'].filter((s) => !only.length || only.includes(s));
+  if (suites.includes('pwa') && external) throw new Error('Bộ pwa dùng bản build riêng (cổng 5180), chạy không kèm E2E_BASE');
   if (suites.includes('pwa')) {
     // PWA thật cần bản build (service worker chỉ precache khi build)
     if (!fs.existsSync(path.join(ROOT, 'apps/web/dist/sw.js'))) {
@@ -51,11 +58,20 @@ async function ensure(name, url, args) {
     }
   }
   await browser.close();
-  for (const p of procs) {
+  stopProcs();
+  console.log(failed ? `\n${failed}/${suites.length} bộ E2E thất bại` : `\nTất cả ${suites.length} bộ E2E đạt`);
+  process.exit(failed ? 1 : 0);
+})().catch((e) => {
+  // lỗi trước khi chạy bộ test (server không lên…): vẫn dừng các server đã tự khởi động
+  stopProcs();
+  console.error(`\nE2E không chạy được: ${e.message}`);
+  process.exit(1);
+});
+
+function stopProcs() {
+  for (const p of procs.splice(0)) {
     try {
       process.kill(-p.pid);
     } catch {}
   }
-  console.log(failed ? `\n${failed}/${suites.length} bộ E2E thất bại` : `\nTất cả ${suites.length} bộ E2E đạt`);
-  process.exit(failed ? 1 : 0);
-})();
+}

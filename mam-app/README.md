@@ -41,7 +41,13 @@ mam-app/
    docker compose -f deploy/docker-compose.local.yml up --build
    ```
 
-   Lần đầu mất vài phút để build. Khi thấy dòng `Mầm API chạy tại …`, mở **http://localhost:8080** và đăng ký tài khoản.
+   Lần đầu mất vài phút để build. Khi thấy dòng `Mầm API chạy tại …`, mở **http://localhost:6868** và đăng ký tài khoản.
+
+   Cổng 6868 đã có phần mềm khác dùng? Chọn cổng khác bằng `MAM_PORT` (liên kết mời cũng theo cổng này):
+
+   ```powershell
+   $env:MAM_PORT=7979; docker compose -f deploy/docker-compose.local.yml up
+   ```
 4. Dừng: `Ctrl+C`. Chạy lại lần sau: bỏ `--build`. Xoá hết dữ liệu thử: `docker compose -f deploy/docker-compose.local.yml down -v`.
 
 Chế độ này (`LOCAL_PREVIEW=1`) chỉ nhận `http://localhost`, tắt thông báo đẩy và chỉ mở cổng cho chính máy đó; mọi tính năng khác chạy như bản thật. Xem như điện thoại: Chrome → F12 → biểu tượng điện thoại. Cài PWA lên điện thoại thật cần HTTPS, tức là sau khi triển khai lên VPS.
