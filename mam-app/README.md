@@ -64,4 +64,4 @@ Xem [docs/DEPLOY.md](docs/DEPLOY.md). Cài lên điện thoại: [docs/CAI-DAT-D
 ## Lưu ý về nội dung y tế
 
 - Sổ tiêm chỉ gồm các mũi gia đình tự nhập; Mầm không đưa ra lịch tiêm hay khuyến nghị mũi nào. Danh sách tên vắc xin chỉ là gợi ý để gõ nhanh.
-- Danh sách dấu hiệu cần đi khám sau tiêm (`packages/shared/src/redFlags.ts`) tổng hợp từ Quyết định 2535/QĐ-BYT và Vinmec, cần Bố/Mẹ duyệt trước khi dùng chính thức.
+- Danh sách dấu hiệu cần đi khám sau tiêm (`packages/shared/src/redFlags.ts`) tổng hợp từ Quyết định 2535/QĐ-BYT và Vinmec, đã được chủ dự án duyệt ngày 17/12/2026. Mầm không thay lời khuyên của bác sĩ; khi nghi ngờ, đưa bé đi khám.

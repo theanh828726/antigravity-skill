@@ -1,4 +1,5 @@
-/** Dấu hiệu cần đưa bé đến cơ sở y tế ngay sau tiêm — tổng hợp từ nguồn bên dưới, chờ bố mẹ duyệt */
+/** Dấu hiệu cần đưa bé đến cơ sở y tế ngay sau tiêm — tổng hợp từ nguồn bên dưới, chủ dự án đã duyệt ngày 2026-12-17.
+ *  Muốn thay đổi nội dung: sửa ở đây và ghi lại ngày duyệt mới. */
 export const RED_FLAGS: string[] = [
   'Sốt cao trên 39°C, hoặc sốt không hạ sau khi đã dùng thuốc hạ sốt theo hướng dẫn',
   'Co giật, li bì, khó đánh thức',
